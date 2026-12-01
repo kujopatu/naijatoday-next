@@ -38,9 +38,9 @@ export default async function generateManualArticleImage(request: Request) {
   try {
     const prompt = [
       'Create one premium editorial cover image for NaijaToday, a Nigerian digital news publication.',
-      'Landscape 16:9 composition for a professional news article hero image. Original, compelling, polished editorial photography or illustration.',
+      'Landscape 16:9 composition for a professional news article hero image. Create a photorealistic editorial news photograph with believable real-world detail, natural human faces and skin texture, authentic clothing, accurate proportions, documentary camera perspective, natural lighting and subtle photographic depth.',
       'Use generic, non-identifiable people only when needed. Do not imitate real identifiable people, politicians, celebrities, journalists, or copyrighted characters.',
-      'No text, headlines, captions, logos, watermarks, fake newspaper layouts, graphic violence, injury, or weapons. Keep the image dignified and suitable for a general audience.',
+      'No cartoons, anime, illustrations, paintings, 3D renders, CGI, plastic-looking faces, exaggerated expressions, text, headlines, captions, logos, watermarks, fake newspaper layouts, graphic violence, injury, or weapons. Keep the image dignified and suitable for a general audience.',
       'Category: ' + category,
       title ? 'Headline: ' + title : '',
       excerpt ? 'Summary: ' + excerpt : '',
