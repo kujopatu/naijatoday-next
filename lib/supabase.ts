@@ -45,3 +45,6 @@ export type Post = {
   updated_at: string;
   published_at?: string | null;
 };
+
+// Lightweight row shape used by public feeds that deliberately omit article bodies.
+export type PostPreview = Omit<Post, 'content' | 'updated_at'>;
