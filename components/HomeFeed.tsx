@@ -1,14 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Post } from '@/lib/supabase';
+import { PostPreview } from '@/lib/supabase';
 import PostCard from './PostCard';
 import { useTheme } from './ThemeProvider';
 import { G } from '@/lib/theme';
 
 const PAGE_SIZE = 20;
 
-export default function HomeFeed({ posts, title = '📰 Latest Stories' }: { posts: Post[]; title?: string }) {
+export default function HomeFeed({ posts, title = '📰 Latest Stories' }: { posts: PostPreview[]; title?: string }) {
   const { muted, border, darkMode, text } = useTheme();
   const [page, setPage] = useState(1);
 
