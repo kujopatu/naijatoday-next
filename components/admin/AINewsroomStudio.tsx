@@ -107,18 +107,7 @@ export default function AINewsroomStudio() {
     setBusy(story.id);
     try {
       if (articleFormat === 'article') {
-        const { data } = await supabase.auth.getSession();
-        const token = data.session?.access_token;
-        if (!token) throw new Error('Your admin session has expired. Sign in again.');
-        const response = await fetch('/.netlify/functions/generate-ai-article-background', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ item_id: story.id }),
-        });
-        if (!response.ok && response.status !== 202) {
-          const message = await response.text();
-          throw new Error(message.slice(0, 220) || 'Could not start background article generation.');
-        }
+        await api({ action: 'start_article_generation', item_id: story.id }, 'POST');
         showToast('Full article generation started. This may take a few minutes; you can wait here while NaijaToday checks its progress.');
         // Background functions return 202 immediately and continue processing.
         // Poll the newsroom record rather than keeping a long browser request open.
@@ -316,7 +305,7 @@ export default function AINewsroomStudio() {
       </div>
       {story.source_image_url?.startsWith('https://') && <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10 }}><img src={story.source_image_url} alt="Source feed image suggestion" style={{ width: 104, height: 68, objectFit: 'cover', borderRadius: 7, border: `1px solid ${border}` }}/><span style={{ fontSize: 10, color: muted }}>Publisher-supplied image preview. If you confirm reuse rights, the source image URL can be attached to the article; otherwise use the Cloudflare-generated image or an authorised upload.</span></div>}
       {story.status !== 'draft_saved' && story.status !== 'scheduled' && story.status !== 'published' && <div style={{ display: 'flex', gap: 7, marginTop: 10, flexWrap: 'wrap' }}>
-        {story.generated_title && (articleFormat !== 'article' || (story.generated_content || '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length >= 800) ? <button style={{ ...button, background: G.green, color: '#fff', borderColor: G.green }} onClick={() => openDraft(story)}>Review generated article</button> : <button disabled={!providerConfigured || busy === story.id || (story.status === 'generating' && !(story.generation_started_at && Date.now() - new Date(story.generation_started_at).getTime() > 4 * 60 * 1000))} style={{ ...button, background: G.green, color: '#fff', borderColor: G.green, opacity: !providerConfigured ? .5 : 1 }} onClick={() => void generate(story)}>{busy === story.id ? 'Generating…' : story.status === 'generating' ? '↻ Retry stuck generation' : articleFormat === 'article' ? '✨ Generate full article' : story.status === 'generation_failed' ? '↻ Retry news brief' : '✨ Generate article with Gemini'}</button>}
+        {story.generated_title && (articleFormat !== 'article' || (story.generated_content || '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length >= 800) ? <button style={{ ...button, background: G.green, color: '#fff', borderColor: G.green }} onClick={() => openDraft(story)}>Review generated article</button> : <button disabled={!providerConfigured || busy === story.id || (['queued', 'generating'].includes(story.status) && !(story.generation_started_at && Date.now() - new Date(story.generation_started_at).getTime() > 4 * 60 * 1000))} style={{ ...button, background: G.green, color: '#fff', borderColor: G.green, opacity: !providerConfigured ? .5 : 1 }} onClick={() => void generate(story)}>{busy === story.id ? 'Generating…' : ['queued', 'generating'].includes(story.status) ? '↻ Retry stuck generation' : articleFormat === 'article' ? '✨ Generate full article' : story.status === 'generation_failed' ? '↻ Retry news brief' : '✨ Generate article with Gemini'}</button>}
         <button disabled={busy === story.id} style={{ ...button, color: G.red, borderColor: G.red }} onClick={() => dismiss(story)}>Dismiss</button>
       </div>}
       {activeStory === story.id && <div style={{ borderTop: `1px solid ${border}`, marginTop: 12, paddingTop: 12 }}>
