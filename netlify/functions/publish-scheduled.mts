@@ -63,6 +63,10 @@ async function publishFacebookQueue(supabase: any) {
   }
 
   const graphVersion = process.env.META_GRAPH_API_VERSION || 'v27.0';
+  const staleProcessingBefore = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  await supabase.from('facebook_publish_queue').update({ status: 'pending' })
+    .eq('status', 'processing').lt('last_attempt_at', staleProcessingBefore);
+
   const { data: queue, error: queueError } = await supabase.from('facebook_publish_queue')
     .select('id,content_type,content_id,attempts')
     .eq('status', 'pending')
@@ -80,6 +84,13 @@ async function publishFacebookQueue(supabase: any) {
 
   for (const item of queue || []) {
     try {
+      const nextAttempt = Number(item.attempts || 0) + 1;
+      const { data: claimed, error: claimError } = await supabase.from('facebook_publish_queue')
+        .update({ status: 'processing', attempts: nextAttempt, last_attempt_at: new Date().toISOString() })
+        .eq('id', item.id).eq('status', 'pending').select('id').maybeSingle();
+      if (claimError) throw claimError;
+      if (!claimed) continue;
+
       let title = '';
       let summary = '';
       let link = '';
@@ -136,7 +147,6 @@ async function publishFacebookQueue(supabase: any) {
         published_at: new Date().toISOString(),
         last_attempt_at: new Date().toISOString(),
         last_error: null,
-        attempts: Number(item.attempts || 0) + 1,
       }).eq('id', item.id);
       if (updateError) throw updateError;
       published++;
@@ -144,7 +154,8 @@ async function publishFacebookQueue(supabase: any) {
     } catch (error) {
       const attempts = Number(item.attempts || 0) + 1;
       const detail = error instanceof Error ? error.message.slice(0, 900) : 'Unknown Facebook publishing error.';
-      const status = attempts >= 4 ? 'failed' : 'pending';
+      const uncertainOutcome = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+      const status = attempts >= 4 || uncertainOutcome ? 'failed' : 'pending';
       const { error: updateError } = await supabase.from('facebook_publish_queue').update({
         status,
         attempts,
