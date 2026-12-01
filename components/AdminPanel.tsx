@@ -146,7 +146,7 @@ export default function AdminPanel() {
 
   // ---------- Articles ----------
 
-  const loadPosts = async () => {
+  const loadPosts = async (includeOverviewCounts = activeSection === 'overview') => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -158,12 +158,14 @@ export default function AdminPanel() {
         .limit(300);
       if (!error && data) {
         setPosts(data as AdminPostRow[]);
-        const { count: visibleCommentCount, error: commentsError } = await supabase
-          .from('comments')
-          .select('id', { count: 'exact', head: true })
-          .eq('is_hidden', false);
-        if (!commentsError) setCommentTotal(visibleCommentCount ?? 0);
-        else console.error('Could not load visible comment total:', commentsError.message);
+        if (includeOverviewCounts) {
+          const { count: visibleCommentCount, error: commentsError } = await supabase
+            .from('comments')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_hidden', false);
+          if (!commentsError) setCommentTotal(visibleCommentCount ?? 0);
+          else console.error('Could not load visible comment total:', commentsError.message);
+        }
       }
     } catch (e) {
       console.error(e);
@@ -179,10 +181,14 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    loadPosts();
-    loadSubscriberCount();
-    loadModerators();
-  }, []);
+    // Load heavy admin data only for the section that actually needs it.
+    if (activeSection === 'overview' || activeSection === 'manage') {
+      loadPosts(activeSection === 'overview');
+    }
+    if (isAdmin && activeSection === 'overview') loadSubscriberCount();
+    if (activeSection === 'moderators') loadModerators();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, isAdmin]);
 
   const logActivity = async (action: string, detail: string) => {
     try {
