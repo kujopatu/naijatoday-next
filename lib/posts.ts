@@ -5,9 +5,9 @@ export function slugify(title: string | null | undefined): string {
   if (!title) return 'article';
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9\\s-]/g, '')
+    .replace(/[^a-z0-9\s-]/g, '')
     .trim()
-    .replace(/\\s+/g, '-')
+    .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .slice(0, 80);
 }
@@ -17,9 +17,9 @@ export function categorySlug(category: string | null | undefined): string {
   return (
     String(category)
       .toLowerCase()
-      .replace(/[^a-z0-9\\s-]/g, '')
+      .replace(/[^a-z0-9\s-]/g, '')
       .trim()
-      .replace(/\\s+/g, '-')
+      .replace(/\s+/g, '-')
       .replace(/-+/g, '-') || 'news'
   );
 }
@@ -30,8 +30,7 @@ export function postPath(post: Pick<Post, 'id' | 'title' | 'category'>): string 
   ).slice(-6)}`;
 }
 
-// React cache deduplicates the metadata and page-render calls for the same
-// article within one server request.
+// React cache deduplicates metadata and page-render lookups within one request.
 export const getPostBySlug = cache(async function getPostBySlug(
   categoryParam: string,
   slugParam: string
