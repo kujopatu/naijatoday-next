@@ -190,7 +190,7 @@ export default async function collectAndDraftNews() {
   }
 
   if(process.env.GEMINI_API_KEY) {
-    const {data:queue,error:queueError}=await db.from('ai_newsroom_items').select('*').eq('status','discovered').order('created_at',{ascending:true}).limit(5);
+    const {data:queue,error:queueError}=await db.from('ai_newsroom_items').select('*').eq('status','discovered').order('created_at',{ascending:false}).limit(5);
     if(queueError) { failed++; console.error('Could not load draft queue',queueError.message); await recordAutomationEvent(db,'ai_newsroom_queue_failed',queueError.message,true); }
     for(const item of queue||[]) {
       try {
