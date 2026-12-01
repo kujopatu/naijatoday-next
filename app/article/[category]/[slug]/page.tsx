@@ -1,6 +1,7 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getPostBySlug, getAllPublishedPostPaths } from '@/lib/posts';
+import { getRecentPublishedPosts, getSiteHeaderStats } from '@/lib/siteData';
 import { toCloudinaryWm, watermarkHtml } from '@/lib/watermark';
 import { supabase, Post } from '@/lib/supabase';
 import SiteHeader from '@/components/SiteHeader';
@@ -81,19 +82,18 @@ export default async function ArticlePage({ params }: Props) {
   const canonicalPath = postPath(post);
   if (`/article/${category}/${slug}` !== canonicalPath) permanentRedirect(canonicalPath);
 
-  const [{ data: recent }, { count: articleCount }, { count: memberCount }, { data: authorProfile }] = await Promise.all([
-    supabase.from('posts').select('id,title,category,tags,image').eq('published', true).neq('id', post.id).order('created_at', { ascending: false }).limit(60),
-    supabase.from('posts').select('id', { count: 'exact', head: true }).eq('published', true),
-    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'user'),
+  const [recentPosts, headerStats, { data: authorProfile }] = await Promise.all([
+    getRecentPublishedPosts().catch(() => []),
+    getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
     supabase.from('author_profiles').select('bio,avatar_url,role_title').eq('author_name', post.author || '').maybeSingle(),
   ]);
 
   // Use the same optimized image for structured data and social previews.
   const image = new URL(toCloudinaryWm(post.image, 1200, 'jpg') ?? '/og-image.jpg', SITE_URL).toString();
 
-  // Rank related stories by shared tags and category; use newest published stories as a fallback.
+  // Rank cached recent stories by shared tags and category; use newest stories as a fallback.
   const myTags = new Set((post.tags ?? []).map((t: string) => t.toLowerCase()));
-  const related = ((recent ?? []) as Post[])
+  const related = (recentPosts.filter((p) => p.id !== post.id) as Post[])
     .map((p, index) => ({
       p,
       index,
@@ -106,7 +106,7 @@ export default async function ArticlePage({ params }: Props) {
 
   return (
     <>
-      <SiteHeader articleCount={articleCount ?? 0} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount ?? 0} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
       <CategoryPills />
       <JsonLd
