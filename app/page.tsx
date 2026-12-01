@@ -15,9 +15,11 @@ import { postPath } from '@/lib/posts';
 
 export const revalidate = 300;
 
+const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
+
 export default async function HomePage() {
   const [{ data: posts }, { count: totalArticleCount }] = await Promise.all([
-    supabase.from('posts').select('*').eq('published', true).order('created_at', { ascending: false }).limit(200),
+    supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).order('created_at', { ascending: false }).limit(200),
     supabase.from('posts').select('id', { count: 'exact', head: true }).eq('published', true),
   ]);
 
@@ -27,7 +29,7 @@ export default async function HomePage() {
 
   const { count: memberCount } = await supabase
     .from('profiles')
-    .select('*', { count: 'exact', head: true })
+    .select('id', { count: 'exact', head: true })
     .eq('role', 'user');
 
   return (
