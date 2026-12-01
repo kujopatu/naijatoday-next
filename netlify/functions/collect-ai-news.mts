@@ -163,15 +163,27 @@ export default async function collectAndDraftNews() {
       const response=await fetch(source.feed_url,{headers:{'User-Agent':'NaijaTodayNewsroom/1.0',Accept:'application/rss+xml, application/atom+xml, application/xml, text/xml'},redirect:'error',signal:AbortSignal.timeout(12000)});
       if(!response.ok) throw new Error('Feed HTTP '+response.status);
       const xml=await response.text(); if(xml.length>2000000) throw new Error('Feed too large');
-      for(const entry of parse(xml)) {
+      const feedItems = parse(xml).map(entry => {
         const publishedAt=entry.date && !Number.isNaN(Date.parse(entry.date))?new Date(entry.date).toISOString():null;
-        const {data:item,error:insertError}=await db.from('ai_newsroom_items').insert({
+        return {
           source_id:source.id,source_name:source.name,source_url:new URL(entry.link).toString(),
           source_title:entry.title,source_summary:entry.summary||null,source_published_at:publishedAt,
           source_image_url:entry.image||null,source_video_url:entry.video && (approved(entry.video) || approvedVideo(entry.video)) ? entry.video : null,status:'discovered',
-        }).select('id').maybeSingle();
-        if(insertError) { if(insertError.code!=='23505') { failed++; console.error('Feed item insert failed',insertError.message); } }
-        else if(item) discovered++;
+        };
+      });
+      // One bulk request per feed instead of one insert request per story.
+      // source_url is unique, so already-seen stories are safely ignored.
+      if (feedItems.length) {
+        const {data:insertedItems,error:insertError}=await db
+          .from('ai_newsroom_items')
+          .upsert(feedItems,{onConflict:'source_url',ignoreDuplicates:true})
+          .select('id');
+        if(insertError) {
+          failed++;
+          console.error('Feed item batch insert failed',insertError.message);
+        } else {
+          discovered += insertedItems?.length ?? 0;
+        }
       }
       await recordAutomationEvent(db,'ai_newsroom_feed_checked',`${source.name}: checked successfully; feed parsed and new stories recorded.`);
     } catch(error) { failed++; console.error('Feed fetch failed for',source.name,error); await recordAutomationEvent(db,'ai_newsroom_feed_failed',`${source.name}: ${error instanceof Error ? error.message : String(error)}`); }
