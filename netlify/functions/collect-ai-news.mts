@@ -98,12 +98,29 @@ function cleanHtml(value: string) {
     .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b)[^>]*>/gi,'')
     .replace(/<(p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b[^>]*>/gi,'<$1>');
 }
+function parseGeminiJson(raw: string) {
+  const clean = raw.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim();
+  const start = clean.indexOf('{');
+  const end = clean.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('Gemini returned an incomplete JSON response.');
+  const json = clean.slice(start, end + 1);
+  try { return JSON.parse(json); }
+  catch (firstError) {
+    try { return JSON.parse(json.replace(/,\s*([}\]])/g, '$1')); }
+    catch {
+      const detail = firstError instanceof Error ? firstError.message : 'Invalid JSON';
+      throw new Error('Gemini returned malformed JSON (' + detail + ').');
+    }
+  }
+}
+
 async function callGeminiWithFallback(key: string, model: string, requestBody: unknown) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
-  const models = [...new Set([model, fallback])];
+  const models = [...new Set([model, fallback].filter(Boolean))].slice(0, 2);
   let lastError = 'Gemini is temporarily unavailable.';
+
   for (const candidate of models) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
           method: 'POST',
@@ -112,17 +129,33 @@ async function callGeminiWithFallback(key: string, model: string, requestBody: u
           signal: AbortSignal.timeout(60000),
         });
         if (response.ok) return await response.json();
+
         const detail = await response.text();
-        lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${detail.slice(0, 350)}`;
+        let providerMessage = detail.slice(0, 350);
+        try { providerMessage = JSON.parse(detail)?.error?.message || providerMessage; } catch { /* retain provider response */ }
+        lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${providerMessage.slice(0, 350)}`;
         if (![429, 500, 502, 503, 504].includes(response.status)) throw new Error(lastError);
+
+        // A hard quota/billing 429 will not clear by retrying the same model.
+        // Move directly to the configured fallback instead of wasting the cycle.
+        const quotaExhausted = response.status === 429 && /exceeded.*quota|quota exceeded|billing|daily.*limit/i.test(providerMessage);
+        if (quotaExhausted) break;
+
+        if (attempt < 2) {
+          const retryAfter = Number(response.headers.get('retry-after'));
+          const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
+            ? Math.min(retryAfter * 1000, 5000)
+            : Math.min(1500 * (2 ** (attempt - 1)), 5000);
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        }
       } catch (error) {
-        if (error instanceof Error && !error.message.includes('fetch failed') && !error.name.includes('Timeout')) throw error;
+        if (error instanceof Error && !error.message.includes('fetch failed') && !error.name.includes('Timeout') && !error.name.includes('AbortError')) throw error;
         lastError = error instanceof Error ? error.message : String(error);
+        if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1500));
       }
-      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 1200));
     }
   }
-  throw new Error(lastError + ' Please retry in a few minutes; the fallback model was also unavailable.');
+  throw new Error(lastError + ' The configured fallback was also unavailable. Check Gemini quota and model availability before retrying.');
 }
 
 async function generate(item: Record<string, unknown>) {
