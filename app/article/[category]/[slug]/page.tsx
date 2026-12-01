@@ -82,9 +82,9 @@ export default async function ArticlePage({ params }: Props) {
   if (`/article/${category}/${slug}` !== canonicalPath) permanentRedirect(canonicalPath);
 
   const [{ data: recent }, { count: articleCount }, { count: memberCount }, { data: authorProfile }] = await Promise.all([
-    supabase.from('posts').select('*').eq('published', true).neq('id', post.id).order('created_at', { ascending: false }).limit(60),
-    supabase.from('posts').select('*', { count: 'exact', head: true }).eq('published', true),
-    supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'user'),
+    supabase.from('posts').select('id,title,category,tags,image').eq('published', true).neq('id', post.id).order('created_at', { ascending: false }).limit(60),
+    supabase.from('posts').select('id', { count: 'exact', head: true }).eq('published', true),
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'user'),
     supabase.from('author_profiles').select('bio,avatar_url,role_title').eq('author_name', post.author || '').maybeSingle(),
   ]);
 
