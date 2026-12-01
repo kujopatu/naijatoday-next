@@ -123,7 +123,7 @@ export default function AINewsroomStudio() {
         // Background functions return 202 immediately and continue processing.
         // Poll the newsroom record rather than keeping a long browser request open.
         for (let check = 0; check < 150; check++) {
-          await new Promise(resolve => setTimeout(resolve, 5000));
+          await new Promise(resolve => setTimeout(resolve, 8000));
           const newsroom = await api();
           setSources(newsroom.sources || []);
           setStories(newsroom.items || []);
@@ -138,8 +138,10 @@ export default function AINewsroomStudio() {
             });
             setActiveStory(story.id);
             showToast('Full article generated. Review and edit it before saving.');
+            // Show the completed article immediately. Image generation runs independently
+            // so a slow image provider cannot keep the article editor in a busy state.
             if (imageMode !== 'manual') {
-              await generateEditorialImage(story, updated.generated_title || '', updated.generated_excerpt || '', updated.generated_content, normalizeCategory(updated.generated_category));
+              void generateEditorialImage(story, updated.generated_title || '', updated.generated_excerpt || '', updated.generated_content, normalizeCategory(updated.generated_category));
             }
             return;
           }
