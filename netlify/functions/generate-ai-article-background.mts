@@ -66,7 +66,7 @@ async function callGemini(
 ) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
   const fallback2 = process.env.GEMINI_FALLBACK_MODEL_2 || '';
-  const candidates = [...new Set([model, fallback, fallback2].filter(Boolean))].slice(0, 2);
+  const candidates = [...new Set([model, fallback, fallback2].filter(Boolean))].slice(0, 3);
   let lastError = 'Gemini is temporarily unavailable.';
 
   for (const candidate of candidates) {
@@ -83,6 +83,8 @@ async function callGemini(
         const detail = await response.text();
         lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${detail.slice(0, 250)}`;
         if (![429, 500, 502, 503, 504].includes(response.status)) throw new Error(lastError);
+        // A hard quota/billing 429 cannot be fixed by retrying the same model; try the next configured model.
+        if (response.status === 429 && /exceeded.*quota|quota exceeded|billing|daily.*limit/i.test(detail)) break;
         shouldRetry = true;
         const retryAfter = Number(response.headers.get('retry-after'));
         const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
