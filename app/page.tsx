@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
@@ -19,19 +20,14 @@ export const revalidate = 60;
 const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
 export default async function HomePage() {
-  const [{ data: posts }, { count: totalArticleCount }] = await Promise.all([
+  const [{ data: posts }, headerStats] = await Promise.all([
     supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).order('created_at', { ascending: false }).limit(200),
-    supabase.from('posts').select('id', { count: 'exact', head: true }).eq('published', true),
+    getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
   ]);
 
   const allPosts = posts ?? [];
   const flaggedFeatured = allPosts.filter((p) => p.featured).slice(0, 5);
   const featuredList = flaggedFeatured.length > 0 ? flaggedFeatured : allPosts.slice(0, 5);
-
-  const { count: memberCount } = await supabase
-    .from('profiles')
-    .select('id', { count: 'exact', head: true })
-    .eq('role', 'user');
 
   return (
     <>
@@ -44,7 +40,7 @@ export default async function HomePage() {
           itemListElement: allPosts.slice(0, 10).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE_URL}${postPath(p)}`, name: p.title })),
         }}
       />
-      <SiteHeader articleCount={totalArticleCount ?? allPosts.length} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount ?? allPosts.length} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
       <CategoryPills />
       <div className="home-grid" style={{ maxWidth: 1240, margin: '0 auto', padding: '18px 18px 28px' }}>
