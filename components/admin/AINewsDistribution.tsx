@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { G } from '@/lib/theme';
 import { useTheme } from '../ThemeProvider';
 
-type NewsItem = { id: string; source_title: string; source_name: string; status: string; generated_title?: string | null };
+type NewsItem = { id: string; source_title: string; source_name: string; status: string; generated_title?: string | null; generated_excerpt?: string | null };
 type Distribution = { id: string; item_id: string; destination: string; status: string; confidence: number; reason: string | null; payload: Record<string, any>; ai_newsroom_items?: { source_title?: string; source_name?: string; source_url?: string } | null };
 const labels: Record<string,string> = { forum_thread: 'Forum thread', job: 'Job vacancy', scholarship: 'Scholarship' };
 
