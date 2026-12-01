@@ -17,6 +17,8 @@ type Props = {
 
 export const revalidate = 300;
 
+const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
+
 // Accepts the old site's URLs too, e.g. /category/Entertainment or
 // /category/Relationship%20Advice, by normalising before matching.
 function findCategoryBySlug(raw: string) {
@@ -67,7 +69,7 @@ export default async function CategoryPage({ params }: Props) {
 
   const { data: posts, error: postsError } = await supabase
     .from('posts')
-    .select('*')
+    .select(FEED_POST_FIELDS)
     .eq('published', true)
     .in('category', categoryValues(cat.name))
     .order('created_at', { ascending: false })
@@ -78,7 +80,7 @@ export default async function CategoryPage({ params }: Props) {
 
   const { count: memberCount } = await supabase
     .from('profiles')
-    .select('*', { count: 'exact', head: true })
+    .select('id', { count: 'exact', head: true })
     .eq('role', 'user');
 
   return (
