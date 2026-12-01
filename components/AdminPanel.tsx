@@ -110,6 +110,7 @@ export default function AdminPanel() {
   const [selectedPosts, setSelectedPosts] = useState<string[]>([]);
   const [articleStatusFilter, setArticleStatusFilter] = useState<'all' | 'published' | 'unpublished'>('all');
   const [articleSearch, setArticleSearch] = useState('');
+  const [facebookGroupDraft, setFacebookGroupDraft] = useState<{ title: string; text: string } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [subscriberCount, setSubscriberCount] = useState<number | null>(null);
   const [commentTotal, setCommentTotal] = useState<number>(0);
@@ -415,21 +416,25 @@ export default function AdminPanel() {
     }
   };
 
-  const handleShareToFacebookGroup = async (post: AdminPostRow) => {
-    const groupUrl = 'https://web.facebook.com/groups/1727223841621859';
-    const articleUrl = `${window.location.origin}${postPath(post)}`;
-    const shareText = `${post.title}\n\n${post.excerpt || 'Read the latest report from NaijaToday.'}\n\nRead the full story: ${articleUrl}\n\nFollow NaijaToday for more Nigerian news and updates.`;
-    // Open the group directly from the click so the browser does not block the tab.
-    window.open(groupUrl, '_blank', 'noopener,noreferrer');
-    try {
-      await navigator.clipboard.writeText(shareText);
-      showToast('Group post copied. Paste it into the NaijaToday Facebook Group.');
-      logActivity('Prepared Facebook Group post', post.title);
-    } catch {
-      showToast('The group is open. Clipboard access was blocked; copy the article title and link manually.');
-    }
+  const handleShareToFacebookGroup = (post: AdminPostRow) => {
+    const articleUrl = window.location.origin + postPath(post);
+    const shareText = post.title + '\n\n' + (post.excerpt || 'Read the latest report from NaijaToday.') + '\n\nRead the full story: ' + articleUrl + '\n\nFollow NaijaToday for more Nigerian news and updates.';
+    setFacebookGroupDraft({ title: post.title, text: shareText });
+    logActivity('Prepared Facebook Group post', post.title);
   };
 
+  const copyFacebookGroupDraft = async () => {
+    if (!facebookGroupDraft) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
+      await navigator.clipboard.writeText(facebookGroupDraft.text);
+      showToast('Post copied. Open the group and paste it into a new post.');
+    } catch {
+      const field = document.getElementById('facebook-group-post-draft') as HTMLTextAreaElement | null;
+      if (field) { field.focus(); field.select(); const copied = document.execCommand('copy'); showToast(copied ? 'Post copied. Open the group and paste it into a new post.' : 'Select the text in the box and copy it manually.'); }
+      else showToast('Select the post text and copy it manually.');
+    }
+  };
   const handleEdit = async (post: AdminPostRow) => {
     setForm({
       title: post.title,
@@ -1373,6 +1378,24 @@ export default function AdminPanel() {
       {isAdmin && activeSection === 'users' && <UserManagementPanel />}
       {isAdmin && activeSection === 'tools' && <AdminToolsHub isAdmin={isAdmin} />}
       {isAdmin && activeSection === 'sitemap' && <SitemapPanel />}
+      {isAdmin && facebookGroupDraft && (
+        <div role="dialog" aria-modal="true" aria-label="Share article to Facebook Group" style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,0.68)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div style={{ width: '100%', maxWidth: 620, maxHeight: '90vh', overflowY: 'auto', background: card, color: text, border: '1px solid ' + border, borderRadius: 14, padding: 20, boxShadow: '0 20px 60px rgba(0,0,0,0.35)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>Share to NaijaToday Facebook Group</div>
+              <button onClick={() => setFacebookGroupDraft(null)} aria-label="Close" style={{ border: 'none', background: 'transparent', color: muted, fontSize: 24, cursor: 'pointer' }}>×</button>
+            </div>
+            <div style={{ fontSize: 13, color: muted, marginBottom: 12 }}>Your post is ready below. Copy it, open the group, then paste it into a new group post.</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>{facebookGroupDraft.title}</div>
+            <textarea id="facebook-group-post-draft" readOnly value={facebookGroupDraft.text} style={{ width: '100%', minHeight: 190, resize: 'vertical', boxSizing: 'border-box', padding: 12, borderRadius: 8, border: '1px solid ' + border, background: darkMode ? '#111520' : '#f5f7fa', color: text, fontSize: 13, lineHeight: 1.5 }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+              <button onClick={copyFacebookGroupDraft} style={{ background: G.green, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>Copy post text</button>
+              <button onClick={() => window.open('https://web.facebook.com/groups/1727223841621859', '_blank', 'noopener,noreferrer')} style={{ background: '#1877F2', color: '#fff', border: 'none', borderRadius: 8, padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>Open Facebook Group</button>
+              <button onClick={() => setFacebookGroupDraft(null)} style={{ background: 'transparent', color: muted, border: '1px solid ' + border, borderRadius: 8, padding: '10px 16px', cursor: 'pointer' }}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
