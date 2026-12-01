@@ -2,17 +2,17 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { Post } from '@/lib/supabase';
+import { PostPreview } from '@/lib/supabase';
 import { postPath } from '@/lib/posts';
 import { G } from '@/lib/theme';
 import { useTheme } from './ThemeProvider';
 
-function activityScore(post: Pick<Post, 'views' | 'upvotes' | 'comments'>) {
+function activityScore(post: Pick<PostPreview, 'views' | 'upvotes' | 'comments'>) {
   // Views lead the ranking; reactions and discussion add signals of reader interest.
   return (post.views || 0) + (post.upvotes || 0) * 5 + (post.comments || 0) * 3;
 }
 
-export default function MostReadSidebar({ posts }: { posts: Post[] }) {
+export default function MostReadSidebar({ posts }: { posts: PostPreview[] }) {
   const { card, border, text, muted } = useTheme();
 
   // Use the posts already supplied by the page. Do not issue a second broad
