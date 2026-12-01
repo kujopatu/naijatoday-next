@@ -153,7 +153,7 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     'Create an ORIGINAL, publication-ready ' + (isLongForm ? 'LONG-FORM ARTICLE' : 'NEWS STORY') + ' using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-    'content_html must use only simple paragraphs and headings (p, h2, h3, strong, em, ul, li). ' + (isLongForm ? 'Write a substantive article of about 1,200-1,350 words, and NEVER return fewer than 1,200 words. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 1,600-word article, explicitly say so in the content and do not invent details; the editor can add further research.' : 'Write a concise 350-600 word news report, prioritising verified facts and a clear news structure. If source details are limited, keep it shorter rather than filling gaps.') + ' Do not add an invented dateline.',
+    'content_html must use only simple paragraphs and headings (p, h2, h3, strong, em, ul, li). ' + (isLongForm ? 'Write a substantive article of about 800-1,350 words, and NEVER return fewer than 800 words. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 800-word article, explicitly say so in the content and do not invent details; the editor can add further research.' : 'Write a concise 350-600 word news report, prioritising verified facts and a clear news structure. If source details are limited, keep it shorter rather than filling gaps.') + ' Do not add an invented dateline.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -200,11 +200,11 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
   // Allow at most one short expansion pass so long-form generation does not
   // spend excessive time making repeated full-article requests.
   if (format === 'article') {
-    for (let expansion = 0; generatedWords < 1200 && expansion < 1; expansion++) {
+    for (let expansion = 0; generatedWords < 800 && expansion < 1; expansion++) {
       const expansionPrompt = [
         'The previous draft is too short. Return a complete, expanded replacement article in the same JSON schema: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-        'The replacement content_html MUST contain at least 1,250 words (aim for 1,250-1,350) so it safely exceeds the publication minimum of 1,200 words.',
-        'Expand with substantive explanation, relevant Nigerian context, clearly separated background, implications, and balanced analysis. Keep the replacement near 1,250-1,350 words; add useful detail rather than repetition or filler.',
+        'The replacement content_html MUST contain at least 1,250 words (aim for 800-900) so it safely exceeds the publication minimum of 800 words.',
+        'Expand with substantive explanation, relevant Nigerian context, clearly separated background, implications, and balanced analysis. Keep the replacement near 800-900 words; add useful detail rather than repetition or filler.',
         'Do not invent events, quotes, names, figures, dates, official positions, or claims. Use only the source information, the previous draft, and clearly established general background. Attribute source claims. If the source genuinely cannot support a responsible article of at least 1,600 words, do not fabricate material.',
         'Source headline: ' + String(item.source_title || ''),
         'Source publisher: ' + String(item.source_name || ''),
@@ -222,7 +222,7 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
       cleanedContent = safeHtml(String(parsed.content_html));
       generatedWords = countWords(cleanedContent);
     }
-    if (generatedWords < 1200) throw new Error('The AI returned ' + generatedWords + ' words after one expansion attempt. A full article must contain at least 1,200 words. The source may need more verified material before it can be responsibly expanded.');
+    if (generatedWords < 800) throw new Error('The AI returned ' + generatedWords + ' words after one expansion attempt. A full article must contain at least 800 words. The source may need more verified material before it can be responsibly expanded.');
   }
   return {
     title: String(parsed.title).slice(0, 240),
@@ -288,7 +288,7 @@ export async function POST(request: NextRequest) {
       const { data: source, error: sourceError } = await db.from('ai_newsroom_sources').select('*').eq('id', body.source_id).single();
       if (sourceError || !source) return NextResponse.json({ error: 'News source not found.' }, { status: 404 });
       if (!source.is_active || !allowedUrl(source.feed_url)) return NextResponse.json({ error: 'This feed is inactive or its domain is not approved.' }, { status: 400 });
-      const feedResponse = await fetch(source.feed_url, { headers: { 'User-Agent': 'NaijaTodayNewsroom/1.0', Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' }, redirect: 'error', signal: AbortSignal.timeout(12000) });
+      const feedResponse = await fetch(source.feed_url, { headers: { 'User-Agent': 'NaijaTodayNewsroom/1.0', Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' }, redirect: 'error', signal: AbortSignal.timeout(8000) });
       if (!feedResponse.ok) throw new Error(`Feed returned HTTP ${feedResponse.status}.`);
       const xml = await feedResponse.text();
       if (xml.length > 2_000_000) throw new Error('Feed is too large to process.');
@@ -342,7 +342,7 @@ export async function POST(request: NextRequest) {
       const articleContent = safeHtml(String(body.content || item.generated_content));
       const format = body.format === 'article' ? 'article' : 'news';
       const articleWords = articleContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-      if (format === 'article' && articleWords < 1200) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full articles must contain at least 1,200 words. Expand the draft before saving, or select News brief.' }, { status: 400 });
+      if (format === 'article' && articleWords < 800) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full articles must contain at least 800 words. Expand the draft before saving, or select News brief.' }, { status: 400 });
       const category = normalizeCategory(String(body.category || item.generated_category || 'National'));
       if (!title || !excerpt || !articleContent) return NextResponse.json({ error: 'Headline, summary and article body are required.' }, { status: 400 });
       const image = typeof body.image_url === 'string' && /^https:\/\/res\.cloudinary\.com\//.test(body.image_url) ? body.image_url : (item.generated_image_url || '📰');
