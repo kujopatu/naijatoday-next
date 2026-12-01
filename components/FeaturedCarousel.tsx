@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Post } from '@/lib/supabase';
+import { PostPreview } from '@/lib/supabase';
 import { postPath } from '@/lib/posts';
 import { findCategory, G } from '@/lib/theme';
 import { cloudinaryTransform } from '@/lib/cloudinary';
 import { useTheme } from './ThemeProvider';
 
-export default function FeaturedCarousel({ posts }: { posts: Post[] }) {
+export default function FeaturedCarousel({ posts }: { posts: PostPreview[] }) {
   const { card, border } = useTheme();
   const supportingPosts = posts.slice(1);
   const [idx, setIdx] = useState(0);
