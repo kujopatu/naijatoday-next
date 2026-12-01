@@ -39,9 +39,13 @@ export const getPostBySlug = cache(async function getPostBySlug(
   if (idSuffix.length !== 6) return null;
 
   try {
+    // Fetch the article in the suffix lookup itself. The previous two-step
+    // lookup fetched id/category first, then made a second request for the
+    // complete row. Published suffixes were checked for collisions before
+    // this change; retain the category and UUID-suffix validation regardless.
     const { data: candidates, error } = await supabase
       .from('posts')
-      .select('id, category')
+      .select('*')
       .eq('published', true)
       .eq('id_suffix', idSuffix)
       .limit(10);
@@ -55,14 +59,7 @@ export const getPostBySlug = cache(async function getPostBySlug(
     );
     if (!match) return null;
 
-    const { data: post, error: fetchError } = await supabase
-      .from('posts')
-      .select('*')
-      .eq('id', match.id)
-      .single();
-
-    if (fetchError || !post) return null;
-    return post as Post;
+    return match as Post;
   } catch {
     return null;
   }
