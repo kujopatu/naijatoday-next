@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { AdminPostRow, ModRequest, ForumReport } from '@/lib/admin';
 import { ForumThread } from '@/lib/forum';
+import { postPath } from '@/lib/posts';
 import { CATEGORIES, G } from '@/lib/theme';
 import { useAuth } from './AuthProvider';
 import { useToast } from './ToastProvider';
@@ -411,6 +412,21 @@ export default function AdminPanel() {
       }
     } catch {
       showToast('Connection error');
+    }
+  };
+
+  const handleShareToFacebookGroup = async (post: AdminPostRow) => {
+    const groupUrl = 'https://web.facebook.com/groups/1727223841621859';
+    const articleUrl = `${window.location.origin}${postPath(post)}`;
+    const shareText = `${post.title}\n\n${post.excerpt || 'Read the latest report from NaijaToday.'}\n\nRead the full story: ${articleUrl}\n\nFollow NaijaToday for more Nigerian news and updates.`;
+    // Open the group directly from the click so the browser does not block the tab.
+    window.open(groupUrl, '_blank', 'noopener,noreferrer');
+    try {
+      await navigator.clipboard.writeText(shareText);
+      showToast('Group post copied. Paste it into the NaijaToday Facebook Group.');
+      logActivity('Prepared Facebook Group post', post.title);
+    } catch {
+      showToast('The group is open. Clipboard access was blocked; copy the article title and link manually.');
     }
   };
 
@@ -1140,6 +1156,11 @@ export default function AdminPanel() {
                   <button onClick={() => handleEdit(post)} style={{ background: G.green + '22', color: G.green, border: `1px solid ${G.green}33`, borderRadius: 6, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                     ✏️ Edit
                   </button>
+                  {isAdmin && post.published !== false && (
+                    <button onClick={() => handleShareToFacebookGroup(post)} style={{ background: '#1877F2', color: '#fff', border: 'none', borderRadius: 6, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                      Share to Group
+                    </button>
+                  )}
                   {!isWriter && (deleteConfirm === post.id ? (
                     <div style={{ display: 'flex', gap: 4 }}>
                       <button onClick={() => handleDelete(post.id)} style={{ background: G.red, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
