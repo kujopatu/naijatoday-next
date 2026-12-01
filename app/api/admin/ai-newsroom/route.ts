@@ -308,6 +308,58 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ found: entries.length, added });
     }
 
+    if (body.action === 'start_article_generation') {
+      const itemId = String(body.item_id || '');
+      if (!/^[0-9a-f-]{36}$/i.test(itemId)) {
+        return NextResponse.json({ error: 'A valid story ID is required.' }, { status: 400 });
+      }
+      const { data: item, error: itemError } = await db
+        .from('ai_newsroom_items')
+        .select('id,status,post_id')
+        .eq('id', itemId)
+        .single();
+      if (itemError || !item) return NextResponse.json({ error: 'Story not found.' }, { status: 404 });
+      if (item.post_id || ['draft_saved', 'scheduled', 'published'].includes(item.status)) {
+        return NextResponse.json({ error: 'This story has already moved into the article workflow.' }, { status: 409 });
+      }
+
+      const now = new Date().toISOString();
+      const { error: queueError } = await db.from('ai_newsroom_items').update({
+        status: 'queued',
+        generation_error: null,
+        generation_retry_count: 0,
+        generation_started_at: now,
+        updated_at: now,
+      }).eq('id', itemId);
+      if (queueError) throw queueError;
+
+      try {
+        const functionUrl = new URL('/.netlify/functions/generate-ai-article-background', request.nextUrl.origin);
+        const invocation = await fetch(functionUrl, {
+          method: 'POST',
+          headers: {
+            Authorization: request.headers.get('authorization') || '',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ item_id: itemId }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (invocation.status !== 202 && !invocation.ok) {
+          const detail = (await invocation.text()).slice(0, 300);
+          throw new Error(detail || 'Netlify did not accept the background generation job.');
+        }
+        return NextResponse.json({ ok: true, status: 'queued' });
+      } catch (launchError) {
+        const message = launchError instanceof Error ? launchError.message.slice(0, 800) : 'Could not launch the background article job.';
+        await db.from('ai_newsroom_items').update({
+          status: 'generation_failed',
+          generation_error: 'Background job launch failed: ' + message,
+          updated_at: new Date().toISOString(),
+        }).eq('id', itemId);
+        return NextResponse.json({ error: 'Could not start article generation: ' + message }, { status: 502 });
+      }
+    }
+
     if (body.action === 'generate') {
       const { data: item, error } = await db.from('ai_newsroom_items').select('*').eq('id', body.item_id).single();
       if (error || !item) return NextResponse.json({ error: 'Story not found.' }, { status: 404 });
