@@ -43,8 +43,8 @@ export const getPostBySlug = cache(async function getPostBySlug(
       .from('posts')
       .select('id, category')
       .eq('published', true)
-      .order('created_at', { ascending: false })
-      .limit(3000);
+      .eq('id_suffix', idSuffix)
+      .limit(10);
 
     if (error || !candidates) return null;
 
