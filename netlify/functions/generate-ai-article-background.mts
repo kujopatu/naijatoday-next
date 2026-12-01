@@ -122,7 +122,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantive article of 1,700-2,000 words, and NEVER return fewer than 1,600 words. Develop a clear introduction, 6-9 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 1,600-word article, explicitly say so in the content and do not invent details; the editor can add further research.',
+    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantive article of about 1,250-1,350 words, and NEVER return fewer than 1,200 words. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 1,200-word article, explicitly say so in the content and do not invent details; the editor can add further research.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -157,12 +157,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
 
   // Expand short drafts in the background worker, away from the browser's
   // synchronous request timeout. Keep the factuality requirement unchanged.
-  if (words < 1600) {
+  if (words < 1200) {
     const expansionPrompt = [
       'The previous draft is too short. Return a complete replacement article in the same JSON schema: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-      'The replacement content_html must contain 1,700-1,900 words and must not be shorter than 1,600 words.',
+      'The replacement content_html should contain about 1,250-1,350 words and must not be shorter than 1,200 words.',
       'Add substantive, non-repetitive context and explanation. Do not invent quotes, statistics, events, names, dates, official positions or unsupported claims.',
-      'If the source cannot responsibly support a 1,600-word article, state that clearly rather than fabricating information.',
+      'If the source cannot responsibly support a 1,200-word article, state that clearly rather than fabricating information.',
       'Source headline: ' + String(item.source_title || ''),
       'Source publisher: ' + String(item.source_name || ''),
       'Source URL: ' + String(item.source_url || ''),
@@ -191,8 +191,8 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     content = safeHtml(String(parsed.content_html));
     words = wordCount(content);
   }
-  if (words < 1600) {
-    throw new Error('The AI returned only ' + words + ' words after using ' + verifiedSourceMaterial.length + ' characters of available source material. The 1,600-word minimum was not met, so the draft was not saved as complete. The publisher page may block automated access or contain too little detail. Add another reliable source or a fuller verified extract, then retry.');
+  if (words < 1200) {
+    throw new Error('The AI returned only ' + words + ' words after using ' + verifiedSourceMaterial.length + ' characters of available source material. The 1,200-word minimum was not met, so the draft was not saved as complete. The publisher page may block automated access or contain too little detail. Add another reliable source or a fuller verified extract, then retry.');
   }
   return {
     generated_title: String(parsed.title).slice(0, 240),
