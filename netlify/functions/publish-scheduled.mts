@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
 // Netlify runs this every five minutes. Add SUPABASE_SERVICE_ROLE_KEY
-// to the Netlify environment variables before relying on automatic publishing.
+// and the META_PAGE_* credentials to Netlify environment variables.
 export const config = {
   schedule: '*/5 * * * *',
 };
 
 const ADMIN_EMAIL = 'kujopatu@gmail.com';
+const SITE_URL = 'https://naijatodayblog.com.ng';
 
 async function recordPublishingEvent(supabase: any, action: string, detail: string, notify = false) {
   try {
@@ -35,6 +36,134 @@ async function recordPublishingEvent(supabase: any, action: string, detail: stri
       console.error('Scheduled-publishing notification failed:', error);
     }
   }
+}
+
+function slugify(value: string) {
+  return (value || 'article').toLowerCase().replace(/[^a-z0-9\s-]/g, '')
+    .trim().replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 80) || 'article';
+}
+
+function categorySlug(value: string) {
+  return (value || 'news').toLowerCase().replace(/[^a-z0-9\s-]/g, '')
+    .trim().replace(/\s+/g, '-').replace(/-+/g, '-') || 'news';
+}
+
+function plainText(value: string | null | undefined) {
+  return String(value || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ').trim();
+}
+
+async function publishFacebookQueue(supabase: any) {
+  const pageId = process.env.META_PAGE_ID;
+  const pageToken = process.env.META_PAGE_ACCESS_TOKEN;
+  if (!pageId || !pageToken) {
+    console.log('Facebook distribution skipped: META_PAGE_ID or META_PAGE_ACCESS_TOKEN is missing.');
+    return { published: 0, failed: 0, skipped: true };
+  }
+
+  const graphVersion = process.env.META_GRAPH_API_VERSION || 'v27.0';
+  const { data: queue, error: queueError } = await supabase.from('facebook_publish_queue')
+    .select('id,content_type,content_id,attempts')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .limit(10);
+
+  if (queueError) {
+    console.error('Could not load Facebook publishing queue:', queueError.message);
+    await recordPublishingEvent(supabase, 'facebook_queue_load_failed', queueError.message, true);
+    return { published: 0, failed: 1, skipped: false };
+  }
+
+  let published = 0;
+  let failed = 0;
+
+  for (const item of queue || []) {
+    try {
+      let title = '';
+      let summary = '';
+      let link = '';
+
+      if (item.content_type === 'article') {
+        const { data: post, error } = await supabase.from('posts')
+          .select('id,title,excerpt,category,published')
+          .eq('id', item.content_id).maybeSingle();
+        if (error) throw error;
+        if (!post || post.published !== true) throw new Error('Article is no longer publicly published.');
+        title = post.title || 'NaijaToday News';
+        summary = plainText(post.excerpt).slice(0, 500);
+        link = SITE_URL + '/article/' + categorySlug(post.category) + '/' + slugify(title) + '-' + String(post.id).slice(-6);
+      } else if (item.content_type === 'forum_thread') {
+        const { data: thread, error } = await supabase.from('forum_threads')
+          .select('id,title,body,preview,status')
+          .eq('id', item.content_id).maybeSingle();
+        if (error) throw error;
+        if (!thread || thread.status !== 'approved') throw new Error('Forum thread is no longer approved.');
+        title = thread.title || 'NaijaToday Forum Discussion';
+        summary = plainText(thread.body || thread.preview).slice(0, 500);
+        link = SITE_URL + '/forum/' + encodeURIComponent(String(thread.id));
+      } else {
+        throw new Error('Unsupported Facebook distribution content type.');
+      }
+
+      const message = [
+        title,
+        summary,
+        'Join the conversation and read more on NaijaToday:',
+        link,
+        '#NaijaToday #NigeriaNews',
+      ].filter(Boolean).join('\n\n').slice(0, 1800);
+
+      const params = new URLSearchParams({
+        message,
+        link,
+        access_token: pageToken,
+      });
+      const response = await fetch('https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(pageId) + '/feed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
+        signal: AbortSignal.timeout(20000),
+      });
+      const result = await response.json().catch(() => ({})) as { id?: string; error?: { message?: string } };
+      if (!response.ok || result.error || !result.id) {
+        throw new Error(result.error?.message || 'Meta Graph API returned HTTP ' + response.status + '.');
+      }
+
+      const { error: updateError } = await supabase.from('facebook_publish_queue').update({
+        status: 'published',
+        facebook_post_id: result.id,
+        published_at: new Date().toISOString(),
+        last_attempt_at: new Date().toISOString(),
+        last_error: null,
+        attempts: Number(item.attempts || 0) + 1,
+      }).eq('id', item.id);
+      if (updateError) throw updateError;
+      published++;
+      await recordPublishingEvent(supabase, 'facebook_post_published', 'Published ' + item.content_type + ' "' + title + '" to the NaijaToday Facebook Page. Facebook post ID: ' + result.id);
+    } catch (error) {
+      const attempts = Number(item.attempts || 0) + 1;
+      const detail = error instanceof Error ? error.message.slice(0, 900) : 'Unknown Facebook publishing error.';
+      const status = attempts >= 4 ? 'failed' : 'pending';
+      const { error: updateError } = await supabase.from('facebook_publish_queue').update({
+        status,
+        attempts,
+        last_attempt_at: new Date().toISOString(),
+        last_error: detail,
+      }).eq('id', item.id);
+      if (updateError) console.error('Could not update Facebook queue failure:', updateError.message);
+      failed++;
+      console.error('Facebook publishing failed for queue item ' + item.id + ':', detail);
+      if (status === 'failed') {
+        await recordPublishingEvent(supabase, 'facebook_post_failed', item.content_type + ' ' + item.content_id + ': ' + detail, true);
+      }
+    }
+  }
+
+  if (published || failed) {
+    await recordPublishingEvent(supabase, 'facebook_distribution_run', 'Facebook publishing run: ' + published + ' published, ' + failed + ' failed or deferred.');
+  }
+  return { published, failed, skipped: false };
 }
 
 export default async function publishScheduledArticles() {
@@ -86,7 +215,14 @@ export default async function publishScheduledArticles() {
   const publishedCount = data?.length || 0;
   console.log(`Published ${publishedCount} scheduled NaijaToday article(s).`);
   if (publishedCount > 0) await recordPublishingEvent(supabase, 'scheduled_articles_published', `Published ${publishedCount} article(s): ${(data || []).map((row: { title?: string }) => row.title || 'Untitled').join('; ').slice(0, 1500)}`);
-  return new Response(JSON.stringify({ published: data?.length || 0 }), {
+
+  const facebook = await publishFacebookQueue(supabase);
+  return new Response(JSON.stringify({
+    published: publishedCount,
+    facebook_published: facebook.published,
+    facebook_failed: facebook.failed,
+    facebook_skipped: facebook.skipped,
+  }), {
     headers: { 'Content-Type': 'application/json' },
   });
 }
