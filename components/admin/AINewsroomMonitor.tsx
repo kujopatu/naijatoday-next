@@ -226,7 +226,7 @@ export default function AINewsroomMonitor() {
         </section>
       </div>
 
-      <AINewsDistribution items={items.map((item) => ({ id: item.id, source_title: item.source_title, source_name: item.source_name, status: item.status, generated_title: item.generated_title }))} />
+      <AINewsDistribution items={items.map((item) => ({ id: item.id, source_title: item.source_title, source_name: item.source_name, status: item.status, generated_title: item.generated_title, generated_excerpt: (item as Item & { generated_excerpt?: string | null }).generated_excerpt }))} />
 
       <section style={{ ...panel, marginBottom: 14 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
