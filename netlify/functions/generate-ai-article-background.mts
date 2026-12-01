@@ -54,7 +54,7 @@ async function fetchSourceMaterial(sourceUrl: unknown) {
       .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
       .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
       .replace(/\s+/g, ' ').trim();
-    return text.slice(0, 12000);
+    return text.slice(0, 8000);
   } catch { return ''; }
 }
 
@@ -122,7 +122,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantive article of about 1,250-1,350 words, and NEVER return fewer than 1,200 words. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 1,200-word article, explicitly say so in the content and do not invent details; the editor can add further research.',
+    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantive article of about 800-900 words, and NEVER return fewer than 800 words. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 800-word article, explicitly say so in the content and do not invent details; the editor can add further research.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -134,7 +134,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const payload = await callGemini(key, model, {
     systemInstruction: { parts: [{ text: 'Be a careful, neutral Nigerian newsroom editor. Never fabricate facts or sources.' }] },
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.35, responseMimeType: 'application/json', maxOutputTokens: 8192 },
+    generationConfig: { temperature: 0.35, responseMimeType: 'application/json', maxOutputTokens: 4096 },
   }, async ({ model: retryModel, attempt, message, delayMs }) => {
     const { data: current } = await db.from('ai_newsroom_items')
       .select('generation_retry_count').eq('id', String(item.id)).single();
@@ -155,44 +155,9 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   let content = safeHtml(String(parsed.content_html));
   let words = wordCount(content);
 
-  // Expand short drafts in the background worker, away from the browser's
-  // synchronous request timeout. Keep the factuality requirement unchanged.
-  if (words < 1200) {
-    const expansionPrompt = [
-      'The previous draft is too short. Return a complete replacement article in the same JSON schema: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-      'The replacement content_html should contain about 1,250-1,350 words and must not be shorter than 1,200 words.',
-      'Add substantive, non-repetitive context and explanation. Do not invent quotes, statistics, events, names, dates, official positions or unsupported claims.',
-      'If the source cannot responsibly support a 1,200-word article, state that clearly rather than fabricating information.',
-      'Source headline: ' + String(item.source_title || ''),
-      'Source publisher: ' + String(item.source_name || ''),
-      'Source URL: ' + String(item.source_url || ''),
-      'Verified source material: ' + (verifiedSourceMaterial || 'No source summary or retrievable publisher text was supplied.'),
-      'Previous draft (' + words + ' words):',
-      content,
-    ].join('\n');
-    const expanded = await callGemini(key, model, {
-      systemInstruction: { parts: [{ text: 'You are a meticulous Nigerian newsroom editor. Expand responsibly, preserve factual accuracy, and never fabricate details.' }] },
-      contents: [{ role: 'user', parts: [{ text: expansionPrompt }] }],
-      generationConfig: { temperature: 0.3, responseMimeType: 'application/json', maxOutputTokens: 8192 },
-    }, async ({ model: retryModel, attempt, message, delayMs }) => {
-      const { data: current } = await db.from('ai_newsroom_items')
-        .select('generation_retry_count').eq('id', String(item.id)).single();
-      const retryCount = Number(current?.generation_retry_count || 0) + 1;
-      await db.from('ai_newsroom_items').update({
-        generation_retry_count: retryCount,
-        generation_error: `Temporary Gemini issue on ${retryModel} (retry ${attempt}/2). Retrying in ${Math.ceil(delayMs / 1000)} seconds. ${message.slice(0, 350)}`,
-        updated_at: new Date().toISOString(),
-      }).eq('id', String(item.id));
-    });
-    const expandedText = expanded?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
-    if (!expandedText) throw new Error('Gemini returned an empty expansion response. Retry generation.');
-    parsed = parseGeminiJson(expandedText, 'expanded article');
-    if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini expansion was missing required article fields.');
-    content = safeHtml(String(parsed.content_html));
-    words = wordCount(content);
-  }
-  if (words < 1200) {
-    throw new Error('The AI returned only ' + words + ' words after using ' + verifiedSourceMaterial.length + ' characters of available source material. The 1,200-word minimum was not met, so the draft was not saved as complete. The publisher page may block automated access or contain too little detail. Add another reliable source or a fuller verified extract, then retry.');
+  // Keep full-article generation to one provider call for faster, more reliable completion.
+  if (words < 800) {
+    throw new Error('The AI returned only ' + words + ' words. The minimum for a full article is 800 words. The source may need more verified material; please retry with a fuller source.');
   }
   return {
     generated_title: String(parsed.title).slice(0, 240),
