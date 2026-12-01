@@ -13,7 +13,8 @@ import JsonLd from '@/components/JsonLd';
 import { SITE_URL } from '@/lib/site';
 import { postPath } from '@/lib/posts';
 
-export const revalidate = 300;
+// Refresh the homepage feed more frequently so newly published stories appear promptly.
+export const revalidate = 60;
 
 const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
