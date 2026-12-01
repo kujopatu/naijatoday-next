@@ -62,7 +62,7 @@ export default function AINewsDistribution({ items }: { items: NewsItem[] }) {
         const forumPayload = {
           ...(value.payload || {}),
           title: value.payload?.title || `Discussion: ${headline}`,
-          body: value.payload?.body || `This story has been reported by NaijaToday. What are your views on this development, and how might it affect people or communities in Nigeria? Please keep the discussion respectful and focus on verified information.`,
+          body: value.payload?.body || [sourceItem?.generated_excerpt || '', `Let’s discuss:\n1. What do you think is the most important implication of this development?\n2. What should happen next, and who should be involved?`, `Source: ${sourceItem?.source_name || 'NaijaToday newsroom'}`].filter(Boolean).join('\n\n'),
           category: value.payload?.category || 'National',
         };
         setDestination('forum_thread');
