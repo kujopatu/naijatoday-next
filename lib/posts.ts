@@ -1,12 +1,13 @@
+import { cache } from 'react';
 import { supabase, Post } from './supabase';
 
 export function slugify(title: string | null | undefined): string {
   if (!title) return 'article';
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[^a-z0-9\\s-]/g, '')
     .trim()
-    .replace(/\s+/g, '-')
+    .replace(/\\s+/g, '-')
     .replace(/-+/g, '-')
     .slice(0, 80);
 }
@@ -16,9 +17,9 @@ export function categorySlug(category: string | null | undefined): string {
   return (
     String(category)
       .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/[^a-z0-9\\s-]/g, '')
       .trim()
-      .replace(/\s+/g, '-')
+      .replace(/\\s+/g, '-')
       .replace(/-+/g, '-') || 'news'
   );
 }
@@ -29,7 +30,9 @@ export function postPath(post: Pick<Post, 'id' | 'title' | 'category'>): string 
   ).slice(-6)}`;
 }
 
-export async function getPostBySlug(
+// React cache deduplicates the metadata and page-render calls for the same
+// article within one server request.
+export const getPostBySlug = cache(async function getPostBySlug(
   categoryParam: string,
   slugParam: string
 ): Promise<Post | null> {
@@ -64,7 +67,7 @@ export async function getPostBySlug(
   } catch {
     return null;
   }
-}
+});
 
 export async function getAllPublishedPostPaths() {
   try {
