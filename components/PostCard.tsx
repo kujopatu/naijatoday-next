@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { Post } from '@/lib/supabase';
+import { Post, PostPreview } from '@/lib/supabase';
 import { postPath } from '@/lib/posts';
 import { findCategory, G } from '@/lib/theme';
 import { cloudinaryTransform } from '@/lib/cloudinary';
 import { useTheme } from './ThemeProvider';
 import { useSavedPosts } from './SavedPostsProvider';
 
-export default function PostCard({ post }: { post: Post }) {
+export default function PostCard({ post }: { post: PostPreview }) {
   const { card, border, text, muted, darkMode } = useTheme();
   const { isSaved, toggleSaved } = useSavedPosts();
   const saved = isSaved(post.id);
@@ -152,7 +152,7 @@ export default function PostCard({ post }: { post: Post }) {
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                toggleSaved(post);
+                toggleSaved(post as Post);
               }}
               style={{
                 marginLeft: 'auto',
