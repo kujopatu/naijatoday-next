@@ -174,7 +174,7 @@ Extract: ${String(item.source_summary || '').slice(0,3000)}`;
   });
   const raw=data?.candidates?.[0]?.content?.parts?.map((p:{text?:string})=>p.text||'').join('');
   if(!raw) throw new Error('Gemini returned no text');
-  const parsed=JSON.parse(raw.replace(/^```(?:json)?|\```$/g,'').trim());
+  const parsed=parseGeminiJson(raw);
   if(!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response missing article fields');
   return {generated_title:String(parsed.title).slice(0,240),generated_excerpt:String(parsed.excerpt).slice(0,500),generated_content:cleanHtml(String(parsed.content_html)),generated_category:String(parsed.category||'Nigeria').slice(0,80),generated_seo_title:String(parsed.seo_title||parsed.title).slice(0,70),generated_seo_description:String(parsed.seo_description||parsed.excerpt).slice(0,160),generated_tags:Array.isArray(parsed.tags)?parsed.tags.map((x:unknown)=>String(x).slice(0,40)).slice(0,8):[],generated_at:new Date().toISOString(),status:'generated',updated_at:new Date().toISOString()};
 }
