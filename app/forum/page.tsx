@@ -7,7 +7,9 @@ import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
 import ForumList from '@/components/ForumList';
 
-export const revalidate = 120;
+// Forum discussions are moderated frequently; always read the latest approved threads.
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: 'Forum — NaijaToday',
