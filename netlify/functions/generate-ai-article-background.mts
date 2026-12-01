@@ -42,7 +42,7 @@ async function fetchSourceMaterial(sourceUrl: unknown) {
         parsed.hostname === '::1') return '';
     const response = await fetch(parsed.toString(), {
       headers: { 'User-Agent': 'NaijaTodayNewsroomBot/1.0' },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(6000),
       redirect: 'error',
     });
     if (!response.ok || !/text\/(html|plain)/i.test(response.headers.get('content-type') || '')) return '';
