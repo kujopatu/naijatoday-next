@@ -122,7 +122,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantive article of about 800-900 words, and NEVER return fewer than 800 words. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 800-word article, explicitly say so in the content and do not invent details; the editor can add further research.',
+    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantive article of about 650-750 words, and NEVER return fewer than 600 words. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 600-word article, explicitly say so in the content and do not invent details; the editor can add further research.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -156,8 +156,8 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   let words = wordCount(content);
 
   // Keep full-article generation to one provider call for faster, more reliable completion.
-  if (words < 800) {
-    throw new Error('The AI returned only ' + words + ' words. The minimum for a full article is 800 words. The source may need more verified material; please retry with a fuller source.');
+  if (words < 600) {
+    throw new Error('The AI returned only ' + words + ' words. The minimum for a full article is 600 words. The source may need more verified material; please retry with a fuller source.');
   }
   return {
     generated_title: String(parsed.title).slice(0, 240),
