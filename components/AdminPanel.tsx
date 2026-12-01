@@ -97,7 +97,9 @@ export default function AdminPanel() {
   const [pendingCount, setPendingCount] = useState(0);
   // Count of forum threads waiting for approval (shown on the Queue tab).
   useEffect(() => {
-    supabase.from('forum_threads').select('*', { count: 'exact', head: true }).eq('status', 'pending')
+    // The pending queue count is only needed while the Forum section is open.
+    if (activeSection !== 'forum') return;
+    supabase.from('forum_threads').select('id', { count: 'exact', head: true }).eq('status', 'pending')
       .then(({ count }) => setPendingCount(count ?? 0));
   }, [activeSection]);
 
