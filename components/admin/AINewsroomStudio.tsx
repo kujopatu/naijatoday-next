@@ -119,7 +119,7 @@ export default function AINewsroomStudio() {
           const updated = (newsroom.items || []).find((item: Story) => item.id === story.id) as Story | undefined;
           if (updated?.status === 'generated' && updated.generated_content) {
             const words = updated.generated_content.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-            if (words < 800) throw new Error(`The background generator saved only ${words} words. The full-article minimum is 800; please retry or add more verified source material.`);
+            if (words < 600) throw new Error(`The background generator saved only ${words} words. The full-article minimum is 600; please retry or add more verified source material.`);
             setDraft({
               title: updated.generated_title || '', excerpt: updated.generated_excerpt || '',
               content: updated.generated_content, category: normalizeCategory(updated.generated_category),
@@ -312,7 +312,7 @@ export default function AINewsroomStudio() {
         <div style={{ fontWeight: 800, color: text, marginBottom: 10 }}>3. Editorial review & publication</div>
         <label style={label}>HEADLINE</label><input style={{ ...input, marginBottom: 9 }} value={draft.title} onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}/>
         <label style={label}>SUMMARY / EXCERPT</label><textarea style={{ ...input, minHeight: 65, marginBottom: 9, resize: 'vertical' }} value={draft.excerpt} onChange={e => setDraft(d => ({ ...d, excerpt: e.target.value }))}/>
-        <label style={label}>ARTICLE BODY (HTML)</label><div style={{ fontSize: 10, color: muted, marginBottom: 5 }}>Approx. {draft.content.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length.toLocaleString()} words {articleFormat === 'article' ? '· Minimum required: 800' : '· News brief format'}</div><textarea style={{ ...input, minHeight: 300, marginBottom: 9, resize: 'vertical', fontFamily: 'monospace', fontSize: 11 }} value={draft.content} onChange={e => setDraft(d => ({ ...d, content: e.target.value }))}/>
+        <label style={label}>ARTICLE BODY (HTML)</label><div style={{ fontSize: 10, color: muted, marginBottom: 5 }}>Approx. {draft.content.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length.toLocaleString()} words {articleFormat === 'article' ? '· Minimum required: 600' : '· News brief format'}</div><textarea style={{ ...input, minHeight: 300, marginBottom: 9, resize: 'vertical', fontFamily: 'monospace', fontSize: 11 }} value={draft.content} onChange={e => setDraft(d => ({ ...d, content: e.target.value }))}/>
         <label style={label}>CATEGORY</label><select style={{ ...input, marginBottom: 9 }} value={draft.category} onChange={e => setDraft(d => ({ ...d, category: e.target.value }))}>{CATEGORIES.map(category => <option key={category.name} value={category.name}>{category.icon} {category.name}</option>)}</select>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 9 }}>
           <div>
