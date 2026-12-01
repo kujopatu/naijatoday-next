@@ -11,6 +11,7 @@ import { CATEGORIES, G } from '@/lib/theme';
 import { useAuth } from './AuthProvider';
 import ReportModal from './ReportModal';
 import ThreadPoll from './ThreadPoll';
+import ForumShare from './ForumShare';
 import { useTheme } from './ThemeProvider';
 import { useToast } from './ToastProvider';
 
@@ -298,6 +299,8 @@ export default function ThreadView({ thread: initial }: { thread: ForumThread })
       >
         {thread.body || thread.preview}
       </div>
+
+      <ForumShare title={thread.title} />
 
       <ThreadPoll threadId={thread.id} />
 
