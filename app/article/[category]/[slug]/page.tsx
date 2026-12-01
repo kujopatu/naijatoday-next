@@ -1,6 +1,6 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getPostBySlug, getAllPublishedPostPaths } from '@/lib/posts';
+import { getPostBySlug } from '@/lib/posts';
 import { getRecentPublishedPosts, getSiteHeaderStats } from '@/lib/siteData';
 import { toCloudinaryWm, watermarkHtml } from '@/lib/watermark';
 import { supabase, Post } from '@/lib/supabase';
@@ -67,7 +67,9 @@ export const dynamicParams = true;
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
-  return getAllPublishedPostPaths();
+  // Build article pages on demand instead of pre-rendering up to 200 posts.
+  // dynamicParams + ISR still cache each requested article and preserve SEO metadata.
+  return [];
 }
 
 export default async function ArticlePage({ params }: Props) {
