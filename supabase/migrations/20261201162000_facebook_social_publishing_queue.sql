@@ -5,7 +5,7 @@ create table if not exists public.facebook_publish_queue (
   id uuid primary key default gen_random_uuid(),
   content_type text not null check (content_type in ('article', 'forum_thread')),
   content_id text not null,
-  status text not null default 'pending' check (status in ('pending', 'published', 'failed')),
+  status text not null default 'pending' check (status in ('pending', 'processing', 'published', 'failed')),
   attempts integer not null default 0 check (attempts >= 0),
   last_attempt_at timestamptz,
   facebook_post_id text,
