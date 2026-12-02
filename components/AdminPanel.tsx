@@ -676,26 +676,6 @@ export default function AdminPanel() {
     }
   };
 
-  // ---------- Derived (Overview) ----------
-
-  const totalViews = posts.reduce((s, p) => s + (p.views || 0), 0);
-  const totalUpvotes = posts.reduce((s, p) => s + (p.upvotes || 0), 0);
-
-  const publishedCount = posts.filter((p) => p.published !== false).length;
-  const unpublishedCount = posts.length - publishedCount;
-  const categoryPerformance: Record<string, { articles: number; views: number; upvotes: number }> = {};
-  posts.filter((p) => p.published !== false).forEach((p) => {
-    const category = p.category || 'Uncategorised';
-    const current = categoryPerformance[category] || { articles: 0, views: 0, upvotes: 0 };
-    current.articles += 1;
-    current.views += p.views || 0;
-    current.upvotes += p.upvotes || 0;
-    categoryPerformance[category] = current;
-  });
-  const categoryPerformanceSorted = Object.entries(categoryPerformance).sort((a, b) => b[1].views - a[1].views);
-  const topPosts = [...posts].filter((p) => p.published !== false).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
-  const maxCategoryViews = categoryPerformanceSorted.length > 0 ? Math.max(categoryPerformanceSorted[0][1].views, 1) : 1;
-
   const filteredReports = reports.filter((report) => {
     const thread = forumThreads.find((item) => item.id === report.thread_id);
     const query = reportSearch.trim().toLowerCase();
