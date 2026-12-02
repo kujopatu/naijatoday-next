@@ -24,6 +24,7 @@ import EditorialTeamPanel from './admin/EditorialTeamPanel';
 import AuthorProfilesPanel from './admin/AuthorProfilesPanel';
 import AdminDiagnostic from './admin/AdminDiagnostic';
 import AdminToolsHub from './admin/AdminToolsHub';
+import AdminNavigation from './admin/AdminNavigation';
 import RichTextEditor from './admin/RichTextEditor';
 import SitemapPanel from './admin/SitemapPanel';
 import AINewsroomMonitor from './admin/AINewsroomMonitor';
@@ -663,54 +664,20 @@ export default function AdminPanel() {
 
       {isAdmin && <AdminDiagnostic userEmail={userEmail} />}
 
-      <div className="admin-menu-groups" style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: 12,
-        marginBottom: 24,
-        padding: 16,
-        background: card,
-        border: `1px solid ${border}`,
-        borderRadius: 12,
-      }}>
-        {visibleMenuGroups.map((group) => {
-          const selected = group.items.some(([key]) => key === activeSection);
-          return (
-            <label key={group.label} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-              <span style={{ color: muted, fontSize: 11, fontWeight: 800, letterSpacing: '.65px', textTransform: 'uppercase' }}>
-                {group.label}
-              </span>
-              <select
-                aria-label={group.label}
-                value={selected ? activeSection : ''}
-                onChange={(event) => {
-                  if (event.target.value) setActiveSection(event.target.value);
-                }}
-                style={{
-                  width: '100%',
-                  minHeight: 43,
-                  padding: '9px 34px 9px 11px',
-                  border: `1px solid ${selected ? G.green : border}`,
-                  borderRadius: 8,
-                  background: darkMode ? '#111520' : '#fff',
-                  color: selected ? (darkMode ? '#d7f5e2' : G.greenDark) : text,
-                  fontSize: 13,
-                  fontWeight: selected ? 700 : 600,
-                  cursor: 'pointer',
-                  outlineOffset: 2,
-                }}
-              >
-                <option value="">Select {group.label}…</option>
-                {group.items.map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {key === 'forum' && pendingCount > 0 ? `${label} · ${pendingCount} pending` : label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          );
-        })}
-      </div>
+      <div className="admin-hybrid-layout">
+        <AdminNavigation
+          groups={visibleMenuGroups}
+          activeSection={activeSection}
+          onNavigate={setActiveSection}
+          darkMode={darkMode}
+          card={card}
+          border={border}
+          text={text}
+          muted={muted}
+          isAdmin={isAdmin}
+        />
+        <main className="admin-hybrid-content" style={{ minWidth: 0 }}>
+
 
       {!BUILT_TABS.has(activeSection) && (
         <div style={{ textAlign: 'center', padding: 60, color: muted, background: card, border: `1px solid ${border}`, borderRadius: 12 }}>
@@ -1396,6 +1363,22 @@ export default function AdminPanel() {
           </div>
         </div>
       )}
+        </main>
+      </div>
+      <style jsx>{`
+        .admin-hybrid-layout {
+          display: grid;
+          grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+          gap: 20px;
+          align-items: start;
+        }
+        @media (max-width: 760px) {
+          .admin-hybrid-layout {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 14px;
+          }
+        }
+      `}</style>
     </div>
   );
 }
