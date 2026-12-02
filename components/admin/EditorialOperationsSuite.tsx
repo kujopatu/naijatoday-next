@@ -16,15 +16,9 @@ type EventRow = { id: string; post_id: string; actor_email: string | null; actio
 
 const dateValue = (value: string | null | undefined) => value ? new Date(value).getTime() : 0;
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not set';
-const csvCell = (value: unknown) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
 
 export default function EditorialOperationsSuite({ posts }: { posts: Article[] }) {
   const { card, border, text, muted } = useTheme();
-  const [period, setPeriod] = useState('90');
-  const [category, setCategory] = useState('all');
-  const [writer, setWriter] = useState('all');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
   const [events, setEvents] = useState<EventRow[]>([]);
   const [eventsError, setEventsError] = useState('');
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -40,32 +34,6 @@ export default function EditorialOperationsSuite({ posts }: { posts: Article[] }
   }, []);
   useEffect(() => { void loadEvents(); }, [loadEvents]);
 
-  const categories = useMemo(() => [...new Set(posts.map(p => p.category || 'Uncategorised'))].sort(), [posts]);
-  const writers = useMemo(() => [...new Set(posts.map(p => p.author || 'NaijaToday Desk'))].sort(), [posts]);
-  const filtered = useMemo(() => {
-    const now = new Date();
-    const cutoff = period === 'all' ? 0 : period === 'custom' ? 0 : now.getTime() - Number(period) * 86400000;
-    const start = fromDate ? new Date(fromDate + 'T00:00:00').getTime() : cutoff;
-    const end = toDate ? new Date(toDate + 'T23:59:59').getTime() : Number.POSITIVE_INFINITY;
-    return posts.filter(p => {
-      if (p.published !== true) return false;
-      const stamp = dateValue(p.published_at || p.created_at);
-      return stamp >= start && stamp <= end
-        && (category === 'all' || (p.category || 'Uncategorised') === category)
-        && (writer === 'all' || (p.author || 'NaijaToday Desk') === writer);
-    });
-  }, [posts, period, category, writer, fromDate, toDate]);
-
-  const report = useMemo(() => {
-    const views = filtered.reduce((n,p) => n + Number(p.views || 0), 0);
-    const interactions = filtered.reduce((n,p) => n + Number(p.comments || 0) + Number(p.upvotes || 0), 0);
-    const categoryMap = new Map<string,{articles:number;views:number}>();
-    filtered.forEach(p => { const k=p.category || 'Uncategorised'; const v=categoryMap.get(k)||{articles:0,views:0}; v.articles++; v.views+=Number(p.views||0); categoryMap.set(k,v); });
-    const writerMap = new Map<string,{articles:number;views:number;interactions:number}>();
-    filtered.forEach(p => { const k=p.author||'NaijaToday Desk'; const v=writerMap.get(k)||{articles:0,views:0,interactions:0}; v.articles++; v.views+=Number(p.views||0); v.interactions+=Number(p.comments||0)+Number(p.upvotes||0); writerMap.set(k,v); });
-    return { views, interactions, categories:[...categoryMap.entries()].map(([name,v])=>({name,...v})).sort((a,b)=>b.views-a.views), writers:[...writerMap.entries()].map(([name,v])=>({name,...v})).sort((a,b)=>b.views-a.views), top:[...filtered].sort((a,b)=>Number(b.views||0)-Number(a.views||0)).slice(0,10) };
-  }, [filtered]);
-
   const openArticles = posts.filter(p => p.published !== true);
   const now = Date.now();
   const overdue = openArticles.filter(p => p.due_at && dateValue(p.due_at) < now && !['approved','rejected'].includes((p.workflow_status||'').toLowerCase()));
@@ -74,18 +42,6 @@ export default function EditorialOperationsSuite({ posts }: { posts: Article[] }
   const dueSoon = openArticles.filter(p => p.due_at && dateValue(p.due_at) >= now && dateValue(p.due_at) <= now + 7*86400000);
   const reviewDurations = posts.filter(p=>p.submitted_at&&p.reviewed_at).map(p=>(dateValue(p.reviewed_at)-dateValue(p.submitted_at))/3600000).filter(n=>n>=0);
   const avgReviewHours = reviewDurations.length ? reviewDurations.reduce((a,b)=>a+b,0)/reviewDurations.length : null;
-
-  const scorecards = useMemo(() => {
-    const map = new Map<string,{total:number;published:number;views:number;overdue:number;recent:number}>();
-    posts.forEach(p => {
-      const name=p.author||'NaijaToday Desk'; const v=map.get(name)||{total:0,published:0,views:0,overdue:0,recent:0};
-      v.total++; if(p.published===true){v.published++;v.views+=Number(p.views||0);}
-      if(p.published!==true&&p.due_at&&dateValue(p.due_at)<Date.now())v.overdue++;
-      const d=dateValue(p.published_at||p.created_at); if(d>=Date.now()-30*86400000)v.recent++;
-      map.set(name,v);
-    });
-    return [...map.entries()].map(([name,v])=>({name,...v})).sort((a,b)=>b.views-a.views);
-  },[posts]);
 
   const calendarItems = useMemo(() => posts.flatMap(p => {
     const items = [];
@@ -100,20 +56,8 @@ export default function EditorialOperationsSuite({ posts }: { posts: Article[] }
     ...dueSoon.map(p=>({tone:'#6478d3',title:'Deadline within 7 days',detail:p.title+' · '+(p.assigned_to||'Unassigned'),date:p.due_at})),
   ].slice(0,12);
 
-  const exportCsv = () => {
-    const rows = [
-      ['Title','Category','Writer','Published date','Views','Comments','Upvotes'],
-      ...filtered.map(p=>[p.title,p.category,p.author||'NaijaToday Desk',p.published_at||p.created_at,p.views||0,p.comments||0,p.upvotes||0]),
-    ];
-    const csv=rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
-    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
-    const url=URL.createObjectURL(blob); const link=document.createElement('a');
-    link.href=url;link.download='naijatoday-editorial-report.csv';link.click();URL.revokeObjectURL(url);
-  };
-
   const panel: React.CSSProperties={background:card,border:'1px solid '+border,borderRadius:12,padding:16,marginBottom:14};
   const button: React.CSSProperties={border:'1px solid '+border,borderRadius:8,padding:'8px 11px',background:'transparent',color:text,cursor:'pointer',fontSize:12,fontWeight:700};
-  const input: React.CSSProperties={border:'1px solid '+border,borderRadius:8,padding:'8px 10px',background:card,color:text,fontSize:12,minWidth:130};
   const th: React.CSSProperties={padding:'9px 8px',textAlign:'left',borderBottom:'1px solid '+border,color:muted,fontSize:11};
 
   return <div>
