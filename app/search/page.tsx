@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { supabase, Post } from '@/lib/supabase';
+import { supabase, PostPreview } from '@/lib/supabase';
+import { getSiteHeaderStats } from '@/lib/siteData';
 import { CATEGORIES, G } from '@/lib/theme';
 import { categorySlug } from '@/lib/posts';
 import SiteHeader from '@/components/SiteHeader';
@@ -9,19 +10,42 @@ import CategoryPills from '@/components/CategoryPills';
 import PostCard from '@/components/PostCard';
 
 type Props = {
-  searchParams: Promise<{ q?: string; tag?: string }>;
+  searchParams: Promise<{ q?: string; tag?: string; page?: string }>;
 };
+
+const PAGE_SIZE = 20;
+const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
 const QUICK_CATEGORIES = ['National', 'Politics', 'Business', 'Economy', 'Entertainment', 'Sports', 'Technology', 'Jobs', 'Education'];
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { q, tag } = await searchParams;
+  const { q, tag, page } = await searchParams;
   if (tag) return { title: `#${tag} — NaijaToday`, robots: { index: false, follow: true } };
   return { title: q ? `Search: ${q} — NaijaToday` : 'Search — NaijaToday', robots: { index: false, follow: true } };
 }
 
 export default async function SearchPage({ searchParams }: Props) {
-  const { q, tag } = await searchParams;
+  const { q, tag, page } = await searchParams;
+  const query = (q ?? '').trim().slice(0, 100);
+  const tagQuery = (tag ?? '').trim().slice(0, 60);
+  const requestedPage = Number.parseInt(page ?? '1', 10);
+  const currentPage = Number.isFinite(requestedPage) ? Math.max(1, Math.min(requestedPage, 500)) : 1;
+  const start = (currentPage - 1) * PAGE_SIZE;
+
+  let results: PostPreview[] = [];
+  let resultCount = 0;
+  if (tagQuery) {
+    const { data, count } = await supabase
+      .from('posts')
+      .select(FEED_POST_FIELDS, { count: 'exact' })
+      .eq('published', true)
+      .contains('tags', [tagQuery])
+      .order('created_at', { ascending: false })
+      .range(start, start + PAGE_SIZE - 1);
+    results = (data ?? []) as PostPreview[];
+    resultCount = count ?? 0;
+  } else if (query.length > 1) {
+    const escaped = query.replace(/[%_]/g, '\\  const { q, tag } = await searchParams;
   const query = (q ?? '').trim().slice(0, 100);
   const tagQuery = (tag ?? '').trim().slice(0, 60);
 
@@ -50,7 +74,27 @@ export default async function SearchPage({ searchParams }: Props) {
   const [{ count: articleCount }, { count: memberCount }] = await Promise.all([
     supabase.from('posts').select('*', { count: 'exact', head: true }).eq('published', true),
     supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'user'),
-  ]);
+  ]);');
+    const { data, count } = await supabase
+      .from('posts')
+      .select(FEED_POST_FIELDS, { count: 'exact' })
+      .eq('published', true)
+      .or(`title.ilike.%${escaped}%,excerpt.ilike.%${escaped}%,category.ilike.%${escaped}%,author.ilike.%${escaped}%`)
+      .order('created_at', { ascending: false })
+      .range(start, start + PAGE_SIZE - 1);
+    results = (data ?? []) as PostPreview[];
+    resultCount = count ?? 0;
+  }
+
+  const headerStats = await getSiteHeaderStats().catch(() => ({ articleCount: 0, memberCount: null }));
+  const totalPages = Math.max(1, Math.ceil(resultCount / PAGE_SIZE));
+  const pageHref = (pageNumber: number) => {
+    const params = new URLSearchParams();
+    if (query) params.set('q', query);
+    if (tagQuery) params.set('tag', tagQuery);
+    params.set('page', String(pageNumber));
+    return `/search?${params.toString()}`;
+  };
 
   const quickCategories = QUICK_CATEGORIES
     .map((name) => CATEGORIES.find((category) => category.name === name))
@@ -58,7 +102,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
   return (
     <>
-      <SiteHeader articleCount={articleCount ?? 0} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount ?? 0} memberCount={headerStats.memberCount ?? null} />
       <BreakingNewsBar />
       <CategoryPills />
       <div style={{ maxWidth: 900, margin: '0 auto', padding: '26px 16px 40px' }}>
@@ -69,7 +113,7 @@ export default async function SearchPage({ searchParams }: Props) {
           </h1>
           <div style={{ fontSize: 13, color: '#8892a4' }}>
             {query.length > 1 || tagQuery
-              ? `${results.length} article${results.length !== 1 ? 's' : ''} found`
+              ? `${resultCount.toLocaleString()} article${resultCount !== 1 ? 's' : ''} found`
               : 'Search Nigerian news, people, topics and updates.'}
           </div>
         </div>
@@ -98,7 +142,20 @@ export default async function SearchPage({ searchParams }: Props) {
             <div style={{ fontSize: 13 }}>Try another keyword or browse one of the categories above.</div>
           </div>
         ) : (
-          results.map((post) => <PostCard key={post.id} post={post} />)
+          <>
+            {results.map((post) => <PostCard key={post.id} post={post} />)}
+            {totalPages > 1 && (
+              <nav aria-label="Search result pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 22 }}>
+                {currentPage > 1
+                  ? <Link href={pageHref(currentPage - 1)} style={{ color: G.green, fontWeight: 700, fontSize: 13, textDecoration: 'none' }}>← Previous</Link>
+                  : <span style={{ color: '#9ca3af', fontSize: 13 }}>← Previous</span>}
+                <span aria-live="polite" style={{ fontSize: 13, color: '#8892a4' }}>Page {currentPage} of {totalPages}</span>
+                {currentPage < totalPages
+                  ? <Link href={pageHref(currentPage + 1)} style={{ color: G.green, fontWeight: 700, fontSize: 13, textDecoration: 'none' }}>Next →</Link>
+                  : <span style={{ color: '#9ca3af', fontSize: 13 }}>Next →</span>}
+              </nav>
+            )}
+          </>
         )}
       </div>
     </>
