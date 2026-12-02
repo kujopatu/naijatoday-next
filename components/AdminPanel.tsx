@@ -972,58 +972,6 @@ export default function AdminPanel() {
 
       {isAdmin && activeSection === 'overview' && <NewsroomAnalytics />}
 
-      {unpublishedCount > 0 && (
-              <div style={statCard}>
-                <div style={{ fontSize: 22, fontWeight: 700, color: muted }}>{unpublishedCount}</div>
-                <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Unpublished</div>
-              </div>
-            )}
-          </div>
-          <div style={{ color: muted, fontSize: 11, marginTop: -12, marginBottom: 18 }}>Article analytics below are calculated from up to the latest 300 articles loaded by this view.</div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-            <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: text, marginBottom: 5, fontFamily: 'Georgia,serif' }}>📂 Category Performance</div>
-              <div style={{ fontSize: 11, color: muted, marginBottom: 14 }}>Published articles ranked by readership</div>
-              {categoryPerformanceSorted.length === 0 ? (
-                <div style={{ fontSize: 13, color: muted }}>No published articles yet.</div>
-              ) : (
-                categoryPerformanceSorted.map(([cat, metrics]) => (
-                  <div key={cat} style={{ marginBottom: 12 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: text, marginBottom: 4 }}>
-                      <span>{cat}</span>
-                      <span style={{ color: muted, whiteSpace: 'nowrap' }}>{metrics.views.toLocaleString()} views · {metrics.articles} articles</span>
-                    </div>
-                    <div style={{ height: 6, background: darkMode ? '#111520' : '#f0f4f8', borderRadius: 3, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${(metrics.views / maxCategoryViews) * 100}%`, background: G.green, borderRadius: 3 }} />
-                    </div>
-                    <div style={{ color: muted, fontSize: 10, marginTop: 3 }}>{metrics.upvotes.toLocaleString()} upvotes</div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: text, marginBottom: 14, fontFamily: 'Georgia,serif' }}>🏆 Top 5 Articles by Views</div>
-              {topPosts.length === 0 ? (
-                <div style={{ fontSize: 13, color: muted }}>No articles yet.</div>
-              ) : (
-                topPosts.map((p, i) => (
-                  <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: i < topPosts.length - 1 ? `1px solid ${border}` : 'none' }}>
-                    <span style={{ fontSize: 16, fontWeight: 900, color: i < 2 ? G.gold : muted, minWidth: 20 }}>{i + 1}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, color: text, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
-                      <div style={{ fontSize: 11, color: muted }}>{p.category}</div>
-                    </div>
-                    <span style={{ fontSize: 12, color: G.green, fontWeight: 700, flexShrink: 0 }}>👁 {(p.views || 0).toLocaleString()}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {activeSection === 'new' && (
         <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 24 }}>
           <div style={{ fontSize: 18, fontWeight: 700, color: text, marginBottom: 20, fontFamily: 'Georgia,serif' }}>
