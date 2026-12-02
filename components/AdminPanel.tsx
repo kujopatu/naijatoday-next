@@ -1275,7 +1275,7 @@ export default function AdminPanel() {
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
-              onClick={() => handleSave(false)
+              onClick={() => handleSave(false)}
               disabled={saving}
               style={{
                 background: 'transparent',
