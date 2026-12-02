@@ -14,6 +14,8 @@ type Props = {
   text: string;
   muted: string;
   isAdmin: boolean;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
 };
 
 const QUICK_ACTIONS: [string, string][] = [
@@ -37,8 +39,9 @@ export default function AdminNavigation({
   text,
   muted,
   isAdmin,
+  collapsed,
+  onCollapsedChange,
 }: Props) {
-  const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string[]>(groups.map((group) => group.label));
 
@@ -78,7 +81,7 @@ export default function AdminNavigation({
         )}
         <button
           type="button"
-          onClick={() => setCollapsed((value) => !value)}
+          onClick={() => onCollapsedChange(!collapsed)}
           aria-label={collapsed ? 'Expand admin navigation' : 'Collapse admin navigation'}
           title={collapsed ? 'Expand menu' : 'Collapse menu'}
           style={{ border: `1px solid ${border}`, background: surface, color: text, borderRadius: 8, padding: '7px 9px', cursor: 'pointer' }}
@@ -185,7 +188,7 @@ export default function AdminNavigation({
             📊 Dashboard overview
           </button>
 
-          {groups.map((group) => {
+          {groups.filter((group) => group.label !== 'Dashboard').map((group) => {
             const isExpanded = expanded.includes(group.label);
             const isActive = group.items.some(([key]) => key === activeSection);
             return (
@@ -255,7 +258,7 @@ export default function AdminNavigation({
               key={group.label}
               type="button"
               title={group.label}
-              onClick={() => { setCollapsed(false); setExpanded((current) => current.includes(group.label) ? current : [...current, group.label]); }}
+              onClick={() => { onCollapsedChange(false); setExpanded((current) => current.includes(group.label) ? current : [...current, group.label]); }}
               style={{ border: `1px solid ${border}`, background: surface, color: text, borderRadius: 8, padding: 9, cursor: 'pointer' }}
             >
               {group.label === 'Newsroom & Publishing' ? '📰' : group.label === 'Audience & Community' ? '👥' : group.label === 'Distribution' ? '↗' : group.label === 'Analytics & SEO' ? '▥' : '⚙'}
