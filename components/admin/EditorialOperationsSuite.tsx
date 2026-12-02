@@ -118,28 +118,6 @@ export default function EditorialOperationsSuite({ posts }: { posts: Article[] }
 
   return <div>
     <section style={panel}>
-      <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',alignItems:'center'}}>
-        <div><h3 style={{margin:0,color:text,fontSize:15}}>🔎 Advanced analytics & report export</h3><p style={{margin:'5px 0 12px',color:muted,fontSize:11}}>Filter published articles by period, category and writer. Views are cumulative counters.</p></div>
-        <div style={{display:'flex',gap:7,flexWrap:'wrap'}}><button style={button} onClick={exportCsv}>⬇ Export CSV</button><button style={button} onClick={()=>window.print()}>Print / Save PDF</button></div>
-      </div>
-      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:14}}>
-        <select aria-label="Analytics period" value={period} onChange={e=>setPeriod(e.target.value)} style={input}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="180">Last 6 months</option><option value="365">Last 12 months</option><option value="all">All dates</option><option value="custom">Custom dates</option></select>
-        <select aria-label="Filter category" value={category} onChange={e=>setCategory(e.target.value)} style={input}><option value="all">All categories</option>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select>
-        <select aria-label="Filter writer" value={writer} onChange={e=>setWriter(e.target.value)} style={input}><option value="all">All writers</option>{writers.map(w=><option key={w} value={w}>{w}</option>)}</select>
-        {period==='custom'&&<><input aria-label="Start date" type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)} style={input}/><input aria-label="End date" type="date" value={toDate} onChange={e=>setToDate(e.target.value)} style={input}/></>}
-        <button style={button} onClick={()=>{setPeriod('90');setCategory('all');setWriter('all');setFromDate('');setToDate('');}}>Reset filters</button>
-      </div>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:9,marginBottom:14}}>
-        {[['Articles',filtered.length],['Views',report.views.toLocaleString('en-NG')],['Interactions',report.interactions.toLocaleString('en-NG')],['Categories',report.categories.length]].map(([label,value])=><div key={String(label)} style={{border:'1px solid '+border,borderRadius:9,padding:11}}><strong style={{display:'block',fontSize:21,color:G.green}}>{value}</strong><span style={{fontSize:11,color:muted}}>{label}</span></div>)}
-      </div>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:14}}>
-        <div><strong style={{fontSize:12,color:text}}>Category results</strong>{report.categories.map(c=><div key={c.name} style={{display:'flex',justifyContent:'space-between',gap:8,padding:'7px 0',borderBottom:'1px solid '+border,fontSize:11,color:text}}><span>{c.name} · {c.articles} articles</span><b>{c.views.toLocaleString()} views</b></div>)}</div>
-        <div><strong style={{fontSize:12,color:text}}>Writer results</strong>{report.writers.map(w=><div key={w.name} style={{display:'flex',justifyContent:'space-between',gap:8,padding:'7px 0',borderBottom:'1px solid '+border,fontSize:11,color:text}}><span>{w.name} · {w.articles} articles</span><b>{w.views.toLocaleString()} views</b></div>)}</div>
-      </div>
-      <div style={{marginTop:14}}><strong style={{fontSize:12,color:text}}>Top stories in this filtered report</strong>{report.top.map((p,i)=><div key={p.id} style={{display:'flex',justifyContent:'space-between',gap:10,padding:'7px 0',borderBottom:'1px solid '+border,fontSize:11,color:text}}><span>{i+1}. {p.title}</span><b>{Number(p.views||0).toLocaleString()} views</b></div>)}</div>
-    </section>
-
-    <section style={panel}>
       <h3 style={{margin:'0 0 5px',color:text,fontSize:15}}>🚦 Deadline & SLA monitor</h3>
       <p style={{margin:'0 0 12px',color:muted,fontSize:11}}>Uses assignment due dates and recorded submission/review timestamps.</p>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:9}}>
@@ -152,12 +130,6 @@ export default function EditorialOperationsSuite({ posts }: { posts: Article[] }
       <h3 style={{margin:'0 0 5px',color:text,fontSize:15}}>🗓️ Editorial calendar · Next 30 days</h3>
       <p style={{margin:'0 0 10px',color:muted,fontSize:11}}>Scheduled publication dates and assignment deadlines.</p>
       {calendarItems.length===0?<p style={{color:muted,fontSize:12}}>No scheduled publications or due dates in the next 30 days.</p>:calendarItems.map((item,i)=><div key={item.title+item.kind+i} style={{display:'grid',gridTemplateColumns:'145px 1fr',gap:10,padding:'9px 0',borderBottom:'1px solid '+border,fontSize:11}}><span style={{color:G.green,fontWeight:700}}>{dateLabel(item.date)}</span><span style={{color:text}}><b>{item.kind}:</b> {item.title}<span style={{color:muted}}> · {item.person}</span></span></div>)}
-    </section>
-
-    <section style={panel}>
-      <h3 style={{margin:'0 0 5px',color:text,fontSize:15}}>🏅 Writer scorecards</h3>
-      <p style={{margin:'0 0 10px',color:muted,fontSize:11}}>Publishing output, cumulative article views, recent output and overdue workload. These are activity indicators, not a quality rating.</p>
-      <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:560,fontSize:11}}><thead><tr>{['Writer','Published','Views','Last 30 days','Overdue'].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead><tbody>{scorecards.map(w=><tr key={w.name} style={{color:text}}><td style={{padding:9,borderBottom:'1px solid '+border,fontWeight:700}}>{w.name}</td><td style={{padding:9,borderBottom:'1px solid '+border}}>{w.published}</td><td style={{padding:9,borderBottom:'1px solid '+border}}>{w.views.toLocaleString()}</td><td style={{padding:9,borderBottom:'1px solid '+border}}>{w.recent}</td><td style={{padding:9,borderBottom:'1px solid '+border,color:w.overdue?'#dc2626':text}}>{w.overdue}</td></tr>)}</tbody></table></div>
     </section>
 
     <section style={panel}>
