@@ -790,6 +790,7 @@ export default function AdminPanel() {
                 ['ai-newsroom', '🤖 AI Newsroom'],
                 ['editorial-workflow', '🗂️ Editorial workflow'],
                 ['activity-centre', '🔔 Activity Centre'],
+                ['publishing-monitor', '📣 Publishing Operations'],
               ].map(([key, label]) => (
                 <button key={key} type="button" onClick={() => setActiveSection(key)} style={{ border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(255,255,255,0.12)', color: '#fff', borderRadius: 8, padding: '9px 12px', fontSize: 12, fontWeight: 750, cursor: 'pointer' }}>{label}</button>
               ))}
@@ -804,7 +805,9 @@ export default function AdminPanel() {
               ['Open reports', activityStats.reports, 'reports', '🚩'],
               ['AI drafts to review', activityStats.aiReview, 'ai-newsroom', '🤖'],
               ['AI generation failures', activityStats.aiFailed, 'ai-newsroom', '⚠️'],
-              ['Facebook publishing failures', activityStats.facebookFailed, 'publishing-monitor', '📣'],\n              ['Scheduled articles', activityStats.scheduledArticles, 'publishing-monitor', '🗓️'],\n              ['Facebook queue waiting', activityStats.facebookPending, 'publishing-monitor', '⏳'],
+              ['Facebook publishing failures', activityStats.facebookFailed, 'publishing-monitor', '📣'],
+              ['Scheduled articles', activityStats.scheduledArticles, 'publishing-monitor', '🗓️'],
+              ['Facebook queue waiting', activityStats.facebookPending, 'publishing-monitor', '⏳'],
             ] as [string, number, string, string][]).map(([label, count, destination, icon]) => (
               <button key={label} type="button" onClick={() => setActiveSection(destination)} style={{ textAlign: 'left', padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: card, color: text, cursor: 'pointer' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
