@@ -15,11 +15,10 @@ type Props = {
 
 const PAGE_SIZE = 20;
 const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
-
 const QUICK_CATEGORIES = ['National', 'Politics', 'Business', 'Economy', 'Entertainment', 'Sports', 'Technology', 'Jobs', 'Education'];
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { q, tag, page } = await searchParams;
+  const { q, tag } = await searchParams;
   if (tag) return { title: `#${tag} — NaijaToday`, robots: { index: false, follow: true } };
   return { title: q ? `Search: ${q} — NaijaToday` : 'Search — NaijaToday', robots: { index: false, follow: true } };
 }
@@ -34,6 +33,7 @@ export default async function SearchPage({ searchParams }: Props) {
 
   let results: PostPreview[] = [];
   let resultCount = 0;
+
   if (tagQuery) {
     const { data, count } = await supabase
       .from('posts')
@@ -45,36 +45,7 @@ export default async function SearchPage({ searchParams }: Props) {
     results = (data ?? []) as PostPreview[];
     resultCount = count ?? 0;
   } else if (query.length > 1) {
-    const escaped = query.replace(/[%_]/g, '\\  const { q, tag } = await searchParams;
-  const query = (q ?? '').trim().slice(0, 100);
-  const tagQuery = (tag ?? '').trim().slice(0, 60);
-
-  let results: Post[] = [];
-  if (tagQuery) {
-    const { data } = await supabase
-      .from('posts')
-      .select('*')
-      .eq('published', true)
-      .contains('tags', [tagQuery])
-      .order('created_at', { ascending: false })
-      .limit(100);
-    results = (data ?? []) as Post[];
-  } else if (query.length > 1) {
     const escaped = query.replace(/[%_]/g, '\\$&');
-    const { data } = await supabase
-      .from('posts')
-      .select('*')
-      .eq('published', true)
-      .or(`title.ilike.%${escaped}%,excerpt.ilike.%${escaped}%,category.ilike.%${escaped}%,author.ilike.%${escaped}%`)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    results = (data ?? []) as Post[];
-  }
-
-  const [{ count: articleCount }, { count: memberCount }] = await Promise.all([
-    supabase.from('posts').select('*', { count: 'exact', head: true }).eq('published', true),
-    supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'user'),
-  ]);');
     const { data, count } = await supabase
       .from('posts')
       .select(FEED_POST_FIELDS, { count: 'exact' })
