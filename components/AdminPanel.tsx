@@ -136,9 +136,9 @@ export default function AdminPanel() {
   const [pendingCount, setPendingCount] = useState(0);
   type ActivityEntry = { id: number; action: string; detail: string | null; admin_email: string | null; created_at: string };
   type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };
-  type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };
+  type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };\n  type ScheduledEntry = { id: string; title: string; category: string; scheduled_at: string | null };
   const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
-  const [publishingEntries, setPublishingEntries] = useState<PublishingEntry[]>([]);
+  const [publishingEntries, setPublishingEntries] = useState<PublishingEntry[]>([]);\n  const [scheduledEntries, setScheduledEntries] = useState<ScheduledEntry[]>([]);
   const [activityStats, setActivityStats] = useState<ActivityStats>({ draftArticles: 0, readerTips: 0, forumQueue: 0, reports: 0, facebookFailed: 0, aiFailed: 0, aiReview: 0, scheduledArticles: 0, facebookPending: 0, facebookProcessing: 0, facebookPublished: 0 });
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState('');
@@ -254,7 +254,7 @@ export default function AdminPanel() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to load admin activity.');
       setActivityEntries(Array.isArray(result.entries) ? result.entries : []);
-      setPublishingEntries(Array.isArray(result.publishingRecent) ? result.publishingRecent : []);
+      setPublishingEntries(Array.isArray(result.publishingRecent) ? result.publishingRecent : []);\n      setScheduledEntries(Array.isArray(result.scheduledItems) ? result.scheduledItems : []);
       if (result.stats) setActivityStats(result.stats as ActivityStats);
     } catch (error) {
       setActivityError(error instanceof Error ? error.message : 'Unable to load admin activity.');
@@ -931,6 +931,23 @@ export default function AdminPanel() {
               ))}
             </div>
             <div style={{ color: muted, fontSize: 11, marginTop: 12 }}>The scheduled publisher checks every five minutes. This screen refreshes on demand and does not run background polling.</div>
+          </div>
+
+          <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: text, marginBottom: 12 }}>🗓️ Upcoming scheduled articles</div>
+            {scheduledEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>There are no articles currently waiting for scheduled publication.</div> : (
+              <div style={{ display: 'grid', gap: 0 }}>
+                {scheduledEntries.map((entry) => (
+                  <div key={entry.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, padding: '11px 2px', borderBottom: `1px solid ${border}` }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ color: text, fontSize: 12, fontWeight: 750 }}>{entry.title}</div>
+                      <div style={{ color: muted, fontSize: 11, marginTop: 3 }}>{entry.category || 'Uncategorised'}</div>
+                    </div>
+                    <div style={{ color: muted, fontSize: 11, textAlign: 'right', whiteSpace: 'nowrap' }}>{entry.scheduled_at ? new Date(entry.scheduled_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Time not set'}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
