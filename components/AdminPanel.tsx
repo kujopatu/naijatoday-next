@@ -682,13 +682,18 @@ export default function AdminPanel() {
 
   const publishedCount = posts.filter((p) => p.published !== false).length;
   const unpublishedCount = posts.length - publishedCount;
-  const catCounts: Record<string, number> = {};
-  posts.forEach((p) => {
-    catCounts[p.category] = (catCounts[p.category] || 0) + 1;
+  const categoryPerformance: Record<string, { articles: number; views: number; upvotes: number }> = {};
+  posts.filter((p) => p.published !== false).forEach((p) => {
+    const category = p.category || 'Uncategorised';
+    const current = categoryPerformance[category] || { articles: 0, views: 0, upvotes: 0 };
+    current.articles += 1;
+    current.views += p.views || 0;
+    current.upvotes += p.upvotes || 0;
+    categoryPerformance[category] = current;
   });
-  const catSorted = Object.entries(catCounts).sort((a, b) => b[1] - a[1]);
-  const topPosts = [...posts].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
-  const maxCat = catSorted.length > 0 ? catSorted[0][1] : 1;
+  const categoryPerformanceSorted = Object.entries(categoryPerformance).sort((a, b) => b[1].views - a[1].views);
+  const topPosts = [...posts].filter((p) => p.published !== false).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
+  const maxCategoryViews = categoryPerformanceSorted.length > 0 ? Math.max(categoryPerformanceSorted[0][1].views, 1) : 1;
 
   const filteredReports = reports.filter((report) => {
     const thread = forumThreads.find((item) => item.id === report.thread_id);
@@ -1012,22 +1017,25 @@ export default function AdminPanel() {
               </div>
             )}
           </div>
+          <div style={{ color: muted, fontSize: 11, marginTop: -12, marginBottom: 18 }}>Article analytics below are calculated from up to the latest 300 articles loaded by this view.</div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
             <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: text, marginBottom: 14, fontFamily: 'Georgia,serif' }}>📂 Articles by Category</div>
-              {catSorted.length === 0 ? (
-                <div style={{ fontSize: 13, color: muted }}>No articles yet.</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: text, marginBottom: 5, fontFamily: 'Georgia,serif' }}>📂 Category Performance</div>
+              <div style={{ fontSize: 11, color: muted, marginBottom: 14 }}>Published articles ranked by readership</div>
+              {categoryPerformanceSorted.length === 0 ? (
+                <div style={{ fontSize: 13, color: muted }}>No published articles yet.</div>
               ) : (
-                catSorted.map(([cat, count]) => (
-                  <div key={cat} style={{ marginBottom: 10 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: text, marginBottom: 4 }}>
+                categoryPerformanceSorted.map(([cat, metrics]) => (
+                  <div key={cat} style={{ marginBottom: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, color: text, marginBottom: 4 }}>
                       <span>{cat}</span>
-                      <span style={{ color: muted }}>{count}</span>
+                      <span style={{ color: muted, whiteSpace: 'nowrap' }}>{metrics.views.toLocaleString()} views · {metrics.articles} articles</span>
                     </div>
                     <div style={{ height: 6, background: darkMode ? '#111520' : '#f0f4f8', borderRadius: 3, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${(count / maxCat) * 100}%`, background: G.green, borderRadius: 3 }} />
+                      <div style={{ height: '100%', width: `${(metrics.views / maxCategoryViews) * 100}%`, background: G.green, borderRadius: 3 }} />
                     </div>
+                    <div style={{ color: muted, fontSize: 10, marginTop: 3 }}>{metrics.upvotes.toLocaleString()} upvotes</div>
                   </div>
                 ))
               )}
