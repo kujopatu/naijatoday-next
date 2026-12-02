@@ -24,6 +24,7 @@ import EditorialTeamPanel from './admin/EditorialTeamPanel';
 import AuthorProfilesPanel from './admin/AuthorProfilesPanel';
 import AdminDiagnostic from './admin/AdminDiagnostic';
 import AdminToolsHub from './admin/AdminToolsHub';
+import NewsroomAnalytics from './admin/NewsroomAnalytics';
 import AdminNavigation from './admin/AdminNavigation';
 import RichTextEditor from './admin/RichTextEditor';
 import SitemapPanel from './admin/SitemapPanel';
@@ -893,27 +894,14 @@ export default function AdminPanel() {
               </div>
             ) : <div style={{ padding: 12, borderRadius: 8, background: darkMode ? '#142b22' : '#edf7f0', color: darkMode ? '#a8e0bd' : '#216b3e', fontSize: 13 }}>✓ No failed Facebook publishing or AI generation jobs are currently recorded.</div>}
           </div>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: text, marginBottom: 9 }}>Recent workspace activity</div>
-            {activityLoading && activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>Loading activity…</div> : activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>No activity has been recorded yet.</div> : (
-              <div style={{ display: 'grid', gap: 0 }}>
-                {activityEntries.slice(0, 30).map((entry) => (
-                  <div key={entry.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, padding: '10px 2px', borderBottom: `1px solid ${border}` }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ color: text, fontSize: 12, fontWeight: 750 }}>{entry.action.replace(/_/g, ' ')}</div>
-                      {entry.detail && <div style={{ color: muted, fontSize: 12, marginTop: 2, overflowWrap: 'anywhere' }}>{entry.detail}</div>}
-                      {entry.admin_email && <div style={{ color: muted, fontSize: 10, marginTop: 3 }}>{entry.admin_email}</div>}
-                    </div>
-                    <time dateTime={entry.created_at} style={{ color: muted, fontSize: 10, whiteSpace: 'nowrap' }}>{new Date(entry.created_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div style={{ borderTop: `1px solid ${border}`, paddingTop: 14 }}>
+            <div style={{ color: muted, fontSize: 12, marginBottom: 9 }}>For searchable history, date filters and CSV export, use the detailed Activity Log under Admin Tools.</div>
+            <button type="button" onClick={() => setActiveSection('tools')} style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '9px 12px', background: darkMode ? '#182334' : '#f2f5f8', color: text, fontWeight: 700, cursor: 'pointer' }}>Open Admin Tools → Activity Log</button>
           </div>
         </section>
       )}
 
-      {isAdmin && activeSection === 'publishing-monitor' && (
+            {isAdmin && activeSection === 'publishing-monitor' && (
         <section style={{ display: 'grid', gap: 14 }}>
           <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -982,35 +970,9 @@ export default function AdminPanel() {
         </section>
       )}
 
-      {isAdmin && activeSection === 'overview' && (
-        <div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: text, marginBottom: 16, fontFamily: 'Georgia,serif' }}>📊 Site Analytics</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 24 }}>
-            <div style={statCard}>
-              <div style={{ fontSize: 22, fontWeight: 700, color: G.green }}>{posts.length}</div>
-              <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Total Articles</div>
-            </div>
-            <div style={statCard}>
-              <div style={{ fontSize: 22, fontWeight: 700, color: G.green }}>{totalViews.toLocaleString()}</div>
-              <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Total Views</div>
-            </div>
-            <div style={statCard}>
-              <div style={{ fontSize: 22, fontWeight: 700, color: G.green }}>{totalUpvotes.toLocaleString()}</div>
-              <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Total Upvotes</div>
-            </div>
-            <div style={statCard}>
-              <div style={{ fontSize: 22, fontWeight: 700, color: G.green }}>{commentTotal.toLocaleString()}</div>
-              <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Total Comments</div>
-            </div>
-            <div style={statCard}>
-              <div style={{ fontSize: 22, fontWeight: 700, color: G.green }}>{subscriberCount === null ? '…' : subscriberCount.toLocaleString()}</div>
-              <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Subscribers</div>
-            </div>
-            <div style={statCard}>
-              <div style={{ fontSize: 22, fontWeight: 700, color: G.green }}>{publishedCount}</div>
-              <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Published</div>
-            </div>
-            {unpublishedCount > 0 && (
+      {isAdmin && activeSection === 'overview' && <NewsroomAnalytics />}
+
+      {unpublishedCount > 0 && (
               <div style={statCard}>
                 <div style={{ fontSize: 22, fontWeight: 700, color: muted }}>{unpublishedCount}</div>
                 <div style={{ fontSize: 11, color: muted, textTransform: 'uppercase' }}>Unpublished</div>
