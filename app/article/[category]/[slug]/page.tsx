@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       locale: 'en_NG',
       images: [{ url: image, alt: shareTitle }],
       type: 'article',
-      publishedTime: post.created_at,
+      publishedTime: post.published_at || post.created_at,
       modifiedTime: post.updated_at || post.created_at,
       authors: [post.author || 'NaijaToday Desk'],
       tags: post.tags ?? [],
@@ -134,7 +134,7 @@ export default async function ArticlePage({ params }: Props) {
             '@type': 'BreadcrumbList',
             itemListElement: [
               { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-              { '@type': 'ListItem', position: 2, name: post.category || 'News', item: `${SITE_URL}/category/${categorySlug(post.category)}` },
+              { '@type': 'ListItem', position: 2, name: post.category || 'News', item: `${SITE_URL}/category/${post.category?.toLowerCase() === 'nigeria' ? 'national' : categorySlug(post.category)}` },
               { '@type': 'ListItem', position: 3, name: post.title, item: `${SITE_URL}${postPath(post)}` },
             ],
           },
