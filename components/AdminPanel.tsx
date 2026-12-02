@@ -225,8 +225,14 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
+    if (isAdmin) loadActivityCentre();
+    // Fetch once when the admin workspace opens so navigation badges are populated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
+
+  useEffect(() => {
     if (isAdmin && activeSection === 'activity-centre') loadActivityCentre();
-    // Load on entry and on manual refresh only; no background polling.
+    // Refresh when the Activity Centre is opened; no background polling.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection, isAdmin]);
 
