@@ -144,6 +144,7 @@ export default function AdminPanel() {
   const [scheduledEntries, setScheduledEntries] = useState<ScheduledEntry[]>([]);
   const [activityStats, setActivityStats] = useState<ActivityStats>({ draftArticles: 0, readerTips: 0, forumQueue: 0, reports: 0, facebookFailed: 0, aiFailed: 0, aiReview: 0, scheduledArticles: 0, facebookPending: 0, facebookProcessing: 0, facebookPublished: 0 });
   const [activityLoading, setActivityLoading] = useState(false);
+  const activityRequestInFlight = useRef(false);
   const [activityError, setActivityError] = useState('');
   // Count of forum threads waiting for approval (shown on the Queue tab).
   useEffect(() => {
@@ -244,6 +245,10 @@ export default function AdminPanel() {
   }, [activeSection, isAdmin]);
 
   const loadActivityCentre = async () => {
+    // The workspace and Activity Centre effects can overlap during initial restore.
+    // Reuse the in-flight request instead of sending duplicate admin-stat queries.
+    if (activityRequestInFlight.current) return;
+    activityRequestInFlight.current = true;
     setActivityLoading(true);
     setActivityError('');
     try {
@@ -263,6 +268,7 @@ export default function AdminPanel() {
     } catch (error) {
       setActivityError(error instanceof Error ? error.message : 'Unable to load admin activity.');
     } finally {
+      activityRequestInFlight.current = false;
       setActivityLoading(false);
     }
   };
