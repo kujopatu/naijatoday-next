@@ -71,7 +71,7 @@ const emptyForm: ArticleForm = {
 };
 
 const ADMIN_MENU_GROUPS: { label: string; items: [string, string][] }[] = [
-  { label: 'Dashboard', items: [['overview', '📊 Analytics']] },
+  { label: 'Dashboard', items: [['command-centre', '⚡ Command Centre'], ['overview', '📊 Site Analytics']] },
   { label: 'Articles & Publishing', items: [['editorial-workflow', '🗂️ Editorial Workflow'], ['assignments', '📝 Assignments & Approval'], ['new', '✍️ Write New Article'], ['manage', '📋 Manage Articles'], ['story-tips', '📨 Reader News Tips'], ['breaking', '🔴 Breaking News'], ['ai-newsroom', '🤖 AI Newsroom Monitor']] },
   { label: 'Community & Users', items: [['forum', '💬 Forum Manager'], ['reports', '🚩 Reports'], ['moderators', '🛡️ Moderators'], ['users', '👥 User Management'], ['team', '🧑‍💻 Editorial Team'], ['authors', '✍️ Author Profiles']] },
   { label: 'Content & Engagement', items: [['trends', '🔥 Trend Manager'], ['social', '🔗 Social Links'], ['polls', '🗳️ Poll Analytics'], ['products', '🛍️ Products / Resources']] },
@@ -82,14 +82,14 @@ const ADMIN_MENU_GROUPS: { label: string; items: [string, string][] }[] = [
 // Tabs with a real implementation below. Everything else in TABS renders
 // a plain "coming soon" placeholder — kept visible so the panel's shape
 // matches the original, but honest about what's actually built.
-const BUILT_TABS = new Set(['overview', 'activity-centre', 'new', 'manage', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
+const BUILT_TABS = new Set(['command-centre', 'overview', 'activity-centre', 'new', 'manage', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
 
 export default function AdminPanel() {
   const { userEmail, isAdmin, isEditor, isWriter, isModerator, canModerate } = useAuth();
   const { showToast } = useToast();
   const { darkMode, card, border, text, muted } = useTheme();
 
-  const [activeSection, setActiveSection] = useState(isAdmin ? 'overview' : isModerator ? 'forum' : isEditor ? 'editorial-workflow' : 'new');
+  const [activeSection, setActiveSection] = useState(isAdmin ? 'command-centre' : isModerator ? 'forum' : isEditor ? 'editorial-workflow' : 'new');
   const [adminNavCollapsed, setAdminNavCollapsed] = useState(false);
   const [workspacePreferencesReady, setWorkspacePreferencesReady] = useState(false);
   const visibleMenuGroups = isAdmin ? ADMIN_MENU_GROUPS : isModerator
@@ -771,6 +771,75 @@ export default function AdminPanel() {
           <div style={{ fontSize: 16, fontWeight: 700, color: text, marginBottom: 6 }}>This tab is coming in a future update</div>
           <div style={{ fontSize: 13 }}>The core publishing workflow (Analytics, Write, Manage, Moderators, Reports) is live — the rest is on the way.</div>
         </div>
+      )}
+
+      {isAdmin && activeSection === 'command-centre' && (
+        <section style={{ display: 'grid', gap: 16 }}>
+          <div style={{ background: `linear-gradient(135deg, ${G.greenDark}, #0a2018)`, borderRadius: 14, padding: 22, color: '#fff' }}>
+            <div style={{ fontSize: 11, letterSpacing: 1.2, fontWeight: 800, opacity: 0.75 }}>NAIJATODAY ADMIN</div>
+            <div style={{ fontSize: 24, fontWeight: 850, marginTop: 5 }}>⚡ Command Centre</div>
+            <div style={{ fontSize: 13, opacity: 0.8, marginTop: 5 }}>Your editorial operations at a glance. Open a workspace or clear the next pending task.</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 17 }}>
+              {[
+                ['new', '＋ Write article'],
+                ['manage', '📋 Manage articles'],
+                ['ai-newsroom', '🤖 AI Newsroom'],
+                ['editorial-workflow', '🗂️ Editorial workflow'],
+                ['activity-centre', '🔔 Activity Centre'],
+              ].map(([key, label]) => (
+                <button key={key} type="button" onClick={() => setActiveSection(key)} style={{ border: '1px solid rgba(255,255,255,0.25)', background: 'rgba(255,255,255,0.12)', color: '#fff', borderRadius: 8, padding: '9px 12px', fontSize: 12, fontWeight: 750, cursor: 'pointer' }}>{label}</button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
+            {([
+              ['Unpublished articles', activityStats.draftArticles, 'manage', '✍️'],
+              ['Reader tips', activityStats.readerTips, 'story-tips', '📨'],
+              ['Forum approvals', activityStats.forumQueue, 'forum', '💬'],
+              ['Open reports', activityStats.reports, 'reports', '🚩'],
+              ['AI drafts to review', activityStats.aiReview, 'ai-newsroom', '🤖'],
+              ['AI generation failures', activityStats.aiFailed, 'ai-newsroom', '⚠️'],
+              ['Facebook publishing failures', activityStats.facebookFailed, 'tools', '📣'],
+            ] as [string, number, string, string][]).map(([label, count, destination, icon]) => (
+              <button key={label} type="button" onClick={() => setActiveSection(destination)} style={{ textAlign: 'left', padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: card, color: text, cursor: 'pointer' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 18 }}>{icon}</span>
+                  <span style={{ fontSize: 22, fontWeight: 850, color: count > 0 ? (label.toLowerCase().includes('failure') ? '#d04438' : G.green) : muted }}>{count}</span>
+                </div>
+                <div style={{ fontSize: 11, color: muted, marginTop: 8 }}>{label}</div>
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+            <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 17 }}>
+              <div style={{ color: text, fontSize: 14, fontWeight: 800, marginBottom: 10 }}>Publishing health</div>
+              {activityStats.facebookFailed > 0 || activityStats.aiFailed > 0 ? (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {activityStats.facebookFailed > 0 && <button type="button" onClick={() => setActiveSection('tools')} style={{ textAlign: 'left', border: '1px solid #d98b83', borderRadius: 8, background: darkMode ? '#321f24' : '#fff5f3', color: text, padding: 10, cursor: 'pointer', fontSize: 12 }}>⚠️ {activityStats.facebookFailed} Facebook queue item(s) failed — inspect publishing tools</button>}
+                  {activityStats.aiFailed > 0 && <button type="button" onClick={() => setActiveSection('ai-newsroom')} style={{ textAlign: 'left', border: '1px solid #d98b83', borderRadius: 8, background: darkMode ? '#321f24' : '#fff5f3', color: text, padding: 10, cursor: 'pointer', fontSize: 12 }}>⚠️ {activityStats.aiFailed} AI generation failure(s) — inspect AI Newsroom</button>}
+                </div>
+              ) : <div style={{ fontSize: 12, color: muted }}>No failed Facebook or AI generation jobs are currently recorded.</div>}
+              <button type="button" onClick={() => setActiveSection('activity-centre')} style={{ marginTop: 12, border: `1px solid ${border}`, borderRadius: 8, background: darkMode ? '#182334' : '#f2f5f8', color: text, padding: '8px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Open full Activity Centre →</button>
+            </div>
+            <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 17 }}>
+              <div style={{ color: text, fontSize: 14, fontWeight: 800, marginBottom: 10 }}>Recent admin activity</div>
+              {activityLoading && activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 12 }}>Loading recent activity…</div> : activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 12 }}>No activity has been recorded yet.</div> : (
+                <div style={{ display: 'grid', gap: 9 }}>
+                  {activityEntries.slice(0, 5).map((entry) => (
+                    <div key={entry.id} style={{ borderBottom: `1px solid ${border}`, paddingBottom: 8 }}>
+                      <div style={{ color: text, fontSize: 12, fontWeight: 750 }}>{entry.action.replace(/_/g, ' ')}</div>
+                      {entry.detail && <div style={{ color: muted, fontSize: 11, marginTop: 2 }}>{entry.detail}</div>}
+                      <time dateTime={entry.created_at} style={{ color: muted, fontSize: 10 }}>{new Date(entry.created_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button type="button" onClick={() => setActiveSection('activity-centre')} style={{ marginTop: 8, border: 'none', background: 'transparent', color: G.green, padding: 0, fontSize: 12, fontWeight: 750, cursor: 'pointer' }}>View activity log →</button>
+            </div>
+          </div>
+        </section>
       )}
 
       {isAdmin && activeSection === 'activity-centre' && (
