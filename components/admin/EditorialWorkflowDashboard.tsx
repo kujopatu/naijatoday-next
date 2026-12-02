@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { G } from '@/lib/theme';
 import { useTheme } from '../ThemeProvider';
 import EditorialOperationsSuite from './EditorialOperationsSuite';
+import { useAuth } from '../AuthProvider';
 
 type WorkflowPost = {
   id: string;
@@ -25,6 +26,7 @@ type Props = { onNavigate: (section: string) => void };
 
 export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
   const { card, border, text, muted } = useTheme();
+  const { isAdmin } = useAuth();
   const [posts, setPosts] = useState<WorkflowPost[]>([]);
   const [tips, setTips] = useState({ new: 0, reviewing: 0, accepted: 0 });
   const [loading, setLoading] = useState(true);
@@ -105,7 +107,7 @@ export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
         ))}
       </div>
 
-      <EditorialOperationsSuite posts={posts} />
+      <EditorialOperationsSuite posts={posts} showHistory={!isAdmin} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(270px,1fr))', gap: 14 }}>
         <div style={panel}>
