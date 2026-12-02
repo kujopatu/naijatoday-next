@@ -253,19 +253,19 @@ export default function AdminPanel() {
   };
   const statCard: React.CSSProperties = { background: card, border: `1px solid ${border}`, borderRadius: 10, padding: 16, textAlign: 'center' };
   const articlePlainText = form.content
-    .replace(/<(script|style)[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&#?\w+;/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
   const articleWordCount = articlePlainText ? articlePlainText.split(' ').length : 0;
   const publishChecks = [
     { label: 'Headline added', detail: form.title.trim() ? `${form.title.trim().length} characters` : 'Add an article headline', ok: Boolean(form.title.trim()) },
     { label: 'Homepage summary added', detail: form.excerpt.trim() ? `${form.excerpt.trim().length} characters` : 'Add a short summary', ok: Boolean(form.excerpt.trim()) },
     { label: 'Article content added', detail: `${articleWordCount.toLocaleString()} words`, ok: articleWordCount >= 300, advisory: articleWordCount > 0 && articleWordCount < 300 },
-    { label: 'Featured image selected', detail: /^https?:\\/\\//i.test(form.image) ? 'Image URL attached' : 'Using the default icon — consider adding an image', ok: /^https?:\\/\\//i.test(form.image), advisory: true },
+    { label: 'Featured image selected', detail: /^https?:\/\//i.test(form.image) ? 'Image URL attached' : 'Using the default icon — consider adding an image', ok: /^https?:\/\//i.test(form.image), advisory: true },
     { label: 'Category selected', detail: form.category || 'Choose a category', ok: Boolean(form.category) },
   ];
 
