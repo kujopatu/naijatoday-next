@@ -330,7 +330,8 @@ export default function AdminNavigation({
       {collapsed && (
         <div style={{ display: 'grid', gap: 7 }}>
           <button type="button" title="Activity Centre" onClick={() => navigate('activity-centre')} style={{ border: `1px solid ${border}`, background: activeSection === 'activity-centre' ? activeBg : surface, color: text, borderRadius: 8, padding: 9, cursor: 'pointer' }}>🔔</button>
-          <button type="button" title="Dashboard overview" onClick={() => navigate('overview')} style={{ border: `1px solid ${border}`, background: activeSection === 'overview' ? activeBg : surface, color: text, borderRadius: 8, padding: 9, cursor: 'pointer' }}>📊</button>
+          <button type="button" title="Command Centre" onClick={() => navigate('command-centre')} style={{ border: `1px solid ${border}`, background: activeSection === 'command-centre' ? activeBg : surface, color: text, borderRadius: 8, padding: 9, cursor: 'pointer' }}>⚡</button>
+          <button type="button" title="Site Analytics" onClick={() => navigate('overview')} style={{ border: `1px solid ${border}`, background: activeSection === 'overview' ? activeBg : surface, color: text, borderRadius: 8, padding: 9, cursor: 'pointer' }}>📊</button>
           {groups.map((group) => (
             <button
               key={group.label}
