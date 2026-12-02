@@ -76,7 +76,7 @@ const ADMIN_MENU_GROUPS: { label: string; items: [string, string][] }[] = [
   { label: 'Community & Users', items: [['forum', '💬 Forum Manager'], ['reports', '🚩 Reports'], ['moderators', '🛡️ Moderators'], ['users', '👥 User Management'], ['team', '🧑‍💻 Editorial Team'], ['authors', '✍️ Author Profiles']] },
   { label: 'Content & Engagement', items: [['trends', '🔥 Trend Manager'], ['social', '🔗 Social Links'], ['polls', '🗳️ Poll Analytics'], ['products', '🛍️ Products / Resources']] },
   { label: 'Services & Updates', items: [['jobs', '💼 Jobs & Scholarships'], ['fuel', '⛽ Fuel Prices'], ['dataplans', '📱 Data Plans'], ['fixtures', '⚽ Fixtures & Scores']] },
-  { label: 'Website Tools', items: [['activity-centre', '🔔 Activity Centre'],\n                ['publishing-monitor', '📣 Publishing Operations'], ['sitemap', '🗺️ Sitemap'], ['tools', '🛠️ Admin Tools']] },
+  { label: 'Website Tools', items: [['activity-centre', '🔔 Activity Centre'], ['sitemap', '🗺️ Sitemap'], ['tools', '🛠️ Admin Tools']] },
 ];
 
 // Tabs with a real implementation below. Everything else in TABS renders
@@ -135,8 +135,10 @@ export default function AdminPanel() {
 
   const [pendingCount, setPendingCount] = useState(0);
   type ActivityEntry = { id: number; action: string; detail: string | null; admin_email: string | null; created_at: string };
-  type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };\n  type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };
-  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);\n  const [publishingEntries, setPublishingEntries] = useState<PublishingEntry[]>([]);
+  type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };
+  type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };
+  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
+  const [publishingEntries, setPublishingEntries] = useState<PublishingEntry[]>([]);
   const [activityStats, setActivityStats] = useState<ActivityStats>({ draftArticles: 0, readerTips: 0, forumQueue: 0, reports: 0, facebookFailed: 0, aiFailed: 0, aiReview: 0, scheduledArticles: 0, facebookPending: 0, facebookProcessing: 0, facebookPublished: 0 });
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState('');
@@ -251,7 +253,8 @@ export default function AdminPanel() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to load admin activity.');
-      setActivityEntries(Array.isArray(result.entries) ? result.entries : []);\n      setPublishingEntries(Array.isArray(result.publishingRecent) ? result.publishingRecent : []);
+      setActivityEntries(Array.isArray(result.entries) ? result.entries : []);
+      setPublishingEntries(Array.isArray(result.publishingRecent) ? result.publishingRecent : []);
       if (result.stats) setActivityStats(result.stats as ActivityStats);
     } catch (error) {
       setActivityError(error instanceof Error ? error.message : 'Unable to load admin activity.');
@@ -759,7 +762,8 @@ export default function AdminPanel() {
             'story-tips': activityStats.readerTips,
             forum: activityStats.forumQueue,
             reports: activityStats.reports,
-            'ai-newsroom': activityStats.aiReview + activityStats.aiFailed,\n            'publishing-monitor': activityStats.facebookPending + activityStats.facebookFailed,
+            'ai-newsroom': activityStats.aiReview + activityStats.aiFailed,
+            'publishing-monitor': activityStats.facebookPending + activityStats.facebookFailed,
           }}
         />
         <main className="admin-hybrid-content" style={{ minWidth: 0 }}>
