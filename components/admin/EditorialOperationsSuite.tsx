@@ -22,6 +22,8 @@ export default function EditorialOperationsSuite({ posts, showHistory = true }: 
   const [events, setEvents] = useState<EventRow[]>([]);
   const [eventsError, setEventsError] = useState('');
   const [eventsLoading, setEventsLoading] = useState(true);
+  const [calendarFilter, setCalendarFilter] = useState<'all' | 'scheduled' | 'deadlines'>('all');
+  const [calendarSearch, setCalendarSearch] = useState('');
 
   const loadEvents = useCallback(async () => {
     setEventsLoading(true);
@@ -50,6 +52,16 @@ export default function EditorialOperationsSuite({ posts, showHistory = true }: 
     return items;
   }).sort((a,b)=>dateValue(a.date)-dateValue(b.date)),[posts,now]);
 
+  const filteredCalendarItems = useMemo(() => {
+    const query = calendarSearch.trim().toLowerCase();
+    return calendarItems.filter(item => {
+      const matchesType = calendarFilter === 'all' ||
+        (calendarFilter === 'scheduled' ? item.kind === 'Scheduled publication' : item.kind === 'Editorial deadline');
+      const matchesSearch = !query || [item.title, item.person, item.kind].join(' ').toLowerCase().includes(query);
+      return matchesType && matchesSearch;
+    });
+  }, [calendarItems, calendarFilter, calendarSearch]);
+
   const alerts = [
     ...overdue.map(p=>({tone:'#dc2626',title:'Overdue assignment',detail:p.title+' · '+(p.assigned_to||'Unassigned'),date:p.due_at})),
     ...awaiting.map(p=>({tone:'#d97706',title:'Awaiting editorial review',detail:p.title+' · '+(p.author||'NaijaToday Desk'),date:p.submitted_at})),
@@ -73,7 +85,13 @@ export default function EditorialOperationsSuite({ posts, showHistory = true }: 
     <section style={panel}>
       <h3 style={{margin:'0 0 5px',color:text,fontSize:15}}>🗓️ Editorial calendar · Next 30 days</h3>
       <p style={{margin:'0 0 10px',color:muted,fontSize:11}}>Scheduled publication dates and assignment deadlines.</p>
-      {calendarItems.length===0?<p style={{color:muted,fontSize:12}}>No scheduled publications or due dates in the next 30 days.</p>:calendarItems.map((item,i)=><div key={item.title+item.kind+i} style={{display:'grid',gridTemplateColumns:'145px 1fr',gap:10,padding:'9px 0',borderBottom:'1px solid '+border,fontSize:11}}><span style={{color:G.green,fontWeight:700}}>{dateLabel(item.date)}</span><span style={{color:text}}><b>{item.kind}:</b> {item.title}<span style={{color:muted}}> · {item.person}</span></span></div>)}
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:10}}>
+        <input aria-label="Search editorial calendar" value={calendarSearch} onChange={e=>setCalendarSearch(e.target.value)} placeholder="Search article or editor…" style={{flex:'1 1 180px',minWidth:150,padding:'8px 10px',border:'1px solid '+border,borderRadius:8,background:card,color:text,fontSize:11}} />
+        <select aria-label="Filter calendar events" value={calendarFilter} onChange={e=>setCalendarFilter(e.target.value as 'all'|'scheduled'|'deadlines')} style={{padding:'8px 10px',border:'1px solid '+border,borderRadius:8,background:card,color:text,fontSize:11}}>
+          <option value="all">All calendar events</option><option value="scheduled">Scheduled publications</option><option value="deadlines">Editorial deadlines</option>
+        </select>
+      </div>
+      {calendarItems.length===0?<p style={{color:muted,fontSize:12}}>No scheduled publications or due dates in the next 30 days.</p>:filteredCalendarItems.length===0?<p style={{color:muted,fontSize:12}}>No calendar events match these filters.</p>:filteredCalendarItems.map((item,i)=><div key={item.title+item.kind+i} style={{display:'grid',gridTemplateColumns:'145px 1fr',gap:10,padding:'9px 0',borderBottom:'1px solid '+border,fontSize:11}}><span style={{color:G.green,fontWeight:700}}>{dateLabel(item.date)}</span><span style={{color:text}}><b>{item.kind}:</b> {item.title}<span style={{color:muted}}> · {item.person}</span></span></div>)}
     </section>
 
     <section style={panel}>
