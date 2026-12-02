@@ -171,6 +171,53 @@ export default function AdminPanel() {
   const [generatingArticleImage, setGeneratingArticleImage] = useState(false);
   const [articleImagePrompt, setArticleImagePrompt] = useState('');
   const imgInputRef = useRef<HTMLInputElement>(null);
+  const editorDraftStorageKey = userEmail ? `naijatoday-article-editor-draft:${userEmail.toLowerCase()}` : null;
+  const [editorDraftReady, setEditorDraftReady] = useState(false);
+  const [draftRecovery, setDraftRecovery] = useState<{ form: ArticleForm; editId: string | null; savedAt: string } | null>(null);
+
+  // Keep unfinished editor work in this browser so an interrupted session can be recovered.
+  useEffect(() => {
+    setEditorDraftReady(false);
+    setDraftRecovery(null);
+    if (!editorDraftStorageKey) {
+      setEditorDraftReady(true);
+      return;
+    }
+    try {
+      const raw = window.localStorage.getItem(editorDraftStorageKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as { form?: ArticleForm; editId?: string | null; savedAt?: string };
+        if (saved.form && typeof saved.form.title === 'string' && typeof saved.form.content === 'string') {
+          setDraftRecovery({
+            form: { ...emptyForm, ...saved.form, pollOptions: Array.isArray(saved.form.pollOptions) ? saved.form.pollOptions : ['', ''] },
+            editId: typeof saved.editId === 'string' ? saved.editId : null,
+            savedAt: typeof saved.savedAt === 'string' ? saved.savedAt : '',
+          });
+        }
+      }
+    } catch {
+      try { window.localStorage.removeItem(editorDraftStorageKey); } catch {}
+    }
+    setEditorDraftReady(true);
+  }, [editorDraftStorageKey]);
+
+  useEffect(() => {
+    if (!editorDraftReady || !editorDraftStorageKey || draftRecovery) return;
+    try {
+      const isUntouched = !editId && JSON.stringify(form) === JSON.stringify(emptyForm);
+      if (isUntouched) {
+        window.localStorage.removeItem(editorDraftStorageKey);
+      } else {
+        window.localStorage.setItem(editorDraftStorageKey, JSON.stringify({
+          form,
+          editId,
+          savedAt: new Date().toISOString(),
+        }));
+      }
+    } catch {
+      // The editor remains usable if browser storage is unavailable or full.
+    }
+  }, [form, editId, editorDraftReady, draftRecovery, editorDraftStorageKey]);
 
   // Moderators
   const [moderators, setModerators] = useState<string[]>([]);
@@ -425,6 +472,9 @@ export default function AdminPanel() {
         }
       }
 
+      if (editorDraftStorageKey) {
+        try { window.localStorage.removeItem(editorDraftStorageKey); } catch {}
+      }
       if (editId) {
         showToast('Article updated! ✅');
         logActivity('Updated article', form.title);
@@ -963,6 +1013,20 @@ export default function AdminPanel() {
           <div style={{ fontSize: 18, fontWeight: 700, color: text, marginBottom: 20, fontFamily: 'Georgia,serif' }}>
             {editId ? '✏️ Edit Article' : '✍️ Write New Article'}
           </div>
+
+          {draftRecovery && (
+            <div role="status" style={{ border: `1px solid ${G.gold}88`, background: darkMode ? '#332a16' : '#fff8e6', borderRadius: 10, padding: 14, marginBottom: 18 }}>
+              <div style={{ color: text, fontSize: 13, fontWeight: 800 }}>🛟 An unfinished article was found</div>
+              <div style={{ color: muted, fontSize: 12, lineHeight: 1.5, marginTop: 5 }}>
+                {draftRecovery.form.title.trim() ? `“${draftRecovery.form.title.trim()}”` : 'Untitled article'}{draftRecovery.savedAt ? ` · Saved locally ${new Date(draftRecovery.savedAt).toLocaleString('en-NG')}` : ''}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 11 }}>
+                <button type="button" onClick={() => { setForm(draftRecovery.form); setEditId(draftRecovery.editId); setDraftRecovery(null); }} style={{ background: G.green, color: '#fff', border: 'none', borderRadius: 7, padding: '8px 12px', fontSize: 12, fontWeight: 750, cursor: 'pointer' }}>Restore article</button>
+                <button type="button" onClick={() => { if (editorDraftStorageKey) { try { window.localStorage.removeItem(editorDraftStorageKey); } catch {} } setDraftRecovery(null); }} style={{ background: 'transparent', color: text, border: `1px solid ${border}`, borderRadius: 7, padding: '8px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Discard saved copy</button>
+              </div>
+              <div style={{ color: muted, fontSize: 10, marginTop: 8 }}>This copy is stored only in this browser and is not published automatically.</div>
+            </div>
+          )}
 
           <label style={{ fontSize: 13, fontWeight: 600, color: muted, display: 'block', marginBottom: 6 }}>Article Title *</label>
           <input
