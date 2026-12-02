@@ -29,6 +29,7 @@ export default function ActivityLogPanel() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'admin' | 'editorial'>('all');
   const [dateRange, setDateRange] = useState<DateRange>('30');
   const [updatedAt, setUpdatedAt] = useState('');
 
@@ -68,10 +69,12 @@ export default function ActivityLogPanel() {
     return log.filter((entry) => {
       const matchesDate = new Date(entry.created_at).getTime() >= cutoff;
       const matchesAction = actionFilter === 'all' || entry.action === actionFilter;
+      const isEditorial = entry.action.startsWith('Editorial workflow:');
+      const matchesSource = sourceFilter === 'all' || (sourceFilter === 'editorial' ? isEditorial : !isEditorial);
       const searchable = [entry.action, entry.detail, entry.admin_email].filter(Boolean).join(' ').toLowerCase();
-      return matchesDate && matchesAction && (!query || searchable.includes(query));
+      return matchesDate && matchesAction && matchesSource && (!query || searchable.includes(query));
     });
-  }, [log, search, actionFilter, dateRange]);
+  }, [log, search, actionFilter, sourceFilter, dateRange]);
 
   const exportCsv = () => {
     const rows = [
@@ -126,6 +129,11 @@ export default function ActivityLogPanel() {
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
         <input aria-label="Search activity" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search action, detail or admin…" style={inputStyle} />
+        <select aria-label="Filter by source" value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value as 'all' | 'admin' | 'editorial')} style={inputStyle}>
+          <option value="all">All sources</option>
+          <option value="admin">Admin actions</option>
+          <option value="editorial">Editorial workflow</option>
+        </select>
         <select aria-label="Filter by action" value={actionFilter} onChange={(event) => setActionFilter(event.target.value)} style={inputStyle}>
           <option value="all">All actions</option>
           {actions.map((action) => <option key={action} value={action}>{action}</option>)}
