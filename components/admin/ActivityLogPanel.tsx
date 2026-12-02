@@ -15,8 +15,10 @@ type ActivityEntry = {
 type DateRange = '7' | '30' | '90' | 'all';
 
 const csvCell = (value: unknown) => {
-  const text = String(value ?? '');
-  return '"' + text.replace(/"/g, '""') + '"';
+  const raw = String(value ?? '');
+  // Prefix spreadsheet formula-like values so exported user content is inert.
+  const safe = /^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(raw) ? "'" + raw : raw;
+  return '"' + safe.replace(/"/g, '""') + '"';
 };
 
 export default function ActivityLogPanel() {
@@ -72,10 +74,11 @@ export default function ActivityLogPanel() {
 
   const exportCsv = () => {
     const rows = [
-      ['Date', 'Administrator', 'Action', 'Details'],
+      ['Date', 'Administrator', 'Source', 'Action', 'Details'],
       ...filtered.map((entry) => [
         new Date(entry.created_at).toISOString(),
         entry.admin_email || '',
+        entry.action.startsWith('Editorial workflow:') ? 'Editorial workflow' : 'Admin action',
         entry.action,
         entry.detail || '',
       ]),
