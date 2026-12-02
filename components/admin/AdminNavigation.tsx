@@ -231,22 +231,41 @@ export default function AdminNavigation({
           <div style={{ borderTop: `1px solid ${border}`, margin: '15px 0 10px' }} />
           <button
             type="button"
-            onClick={() => navigate('overview')}
+            onClick={() => navigate('command-centre')}
             style={{
               width: '100%',
               textAlign: 'left',
-              border: `1px solid ${activeSection === 'overview' ? accent : border}`,
-              background: activeSection === 'overview' ? activeBg : surface,
+              border: `1px solid ${activeSection === 'command-centre' ? accent : border}`,
+              background: activeSection === 'command-centre' ? activeBg : surface,
               color: text,
               borderRadius: 8,
               padding: '10px',
               fontSize: 12,
               fontWeight: 750,
               cursor: 'pointer',
+              marginBottom: 6,
+            }}
+          >
+            ⚡ Command Centre
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('overview')}
+            style={{
+              width: '100%',
+              textAlign: 'left',
+              border: `1px solid ${activeSection === 'overview' ? accent : border}`,
+              background: activeSection === 'overview' ? activeBg : surface,
+              color: activeSection === 'overview' ? accent : text,
+              borderRadius: 8,
+              padding: '9px 10px',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
               marginBottom: 8,
             }}
           >
-            📊 Dashboard overview
+            📊 Site Analytics
           </button>
 
           {groups.filter((group) => group.label !== 'Dashboard').map((group) => {
