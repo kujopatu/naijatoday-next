@@ -19,11 +19,6 @@ type WorkflowPost = {
   published_at: string | null;
   created_at: string | null;
   submitted_at: string | null;
-  reviewed_at?: string | null;
-  updated_at?: string | null;
-  views?: number | null;
-  comments?: number | null;
-  upvotes?: number | null;
 };
 
 type Props = { onNavigate: (section: string) => void };
@@ -40,7 +35,7 @@ export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
     setError('');
     const [postResult, newTips, reviewingTips, acceptedTips] = await Promise.all([
       supabase.from('posts')
-        .select('id,title,category,author,workflow_status,published,assigned_to,due_at,scheduled_at,published_at,created_at,submitted_at,reviewed_at,updated_at,views,comments,upvotes')
+        .select('id,title,category,author,workflow_status,published,assigned_to,due_at,scheduled_at,published_at,created_at,submitted_at')
         .order('created_at', { ascending: false })
         .limit(500),
       supabase.from('story_submissions').select('id', { count: 'exact', head: true }).eq('status', 'new'),
@@ -70,55 +65,7 @@ export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
       const name = post.assigned_to as string;
       assignments.set(name, (assignments.get(name) || 0) + 1);
     });
-    const submittedStatuses = ['submitted', 'in_review', 'review', 'pending', 'awaiting_review'];
-        const submitted = posts.filter(post => submittedStatuses.includes((post.workflow_status || '').toLowerCase()) || !!post.submitted_at);
-    const since = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    const recentPosts = posts.filter(post => {
-      const date = post.updated_at || post.published_at || post.submitted_at || post.created_at;
-      return !!date && new Date(date).getTime() >= since;
-    });
-    const writerMap = new Map<string, { total: number; published: number; submitted: number; drafts: number; recent: number; views: number }>();
-    posts.forEach(post => {
-      const name = (post.author || 'NaijaToday Desk').trim() || 'NaijaToday Desk';
-      const item = writerMap.get(name) || { total: 0, published: 0, submitted: 0, drafts: 0, recent: 0, views: 0 };
-      item.total += 1;
-      if (post.published === true) { item.published += 1; item.views += Number(post.views || 0); }
-      if (submittedStatuses.includes((post.workflow_status || '').toLowerCase()) || !!post.submitted_at) item.submitted += 1;
-      if (post.published === false && !post.submitted_at && !submittedStatuses.includes((post.workflow_status || '').toLowerCase())) item.drafts += 1;
-      const date = post.published_at || post.submitted_at || post.created_at;
-      if (date && new Date(date).getTime() >= since) item.recent += 1;
-      writerMap.set(name, item);
-    });
-    const writers = [...writerMap.entries()].map(([name, values]) => ({ name, ...values })).sort((a, b) => b.views - a.views || b.recent - a.recent || b.total - a.total).slice(0, 8);
-    const publishedPosts = posts.filter(post => post.published === true);
-    const now = new Date();
-    const monthKeys = Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
-      return { key: date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0'), label: date.toLocaleDateString('en-NG', { month: 'short' }) };
-    });
-    const monthly = monthKeys.map(month => ({
-      ...month,
-      count: publishedPosts.filter(post => {
-        const date = post.published_at || post.created_at;
-        if (!date) return false;
-        const parsed = new Date(date);
-        return parsed.getFullYear() + '-' + String(parsed.getMonth() + 1).padStart(2, '0') === month.key;
-      }).length,
-    }));
-    const categoryMap = new Map<string, { articles: number; views: number }>();
-    publishedPosts.forEach(post => {
-      const name = (post.category || 'Uncategorised').trim() || 'Uncategorised';
-      const item = categoryMap.get(name) || { articles: 0, views: 0 };
-      item.articles += 1;
-      item.views += Number(post.views || 0);
-      categoryMap.set(name, item);
-    });
-    const categories = [...categoryMap.entries()].map(([name, values]) => ({ name, ...values })).sort((a, b) => b.views - a.views || b.articles - a.articles).slice(0, 7);
-    const categoryCount = categoryMap.size;
-    const topStories = [...publishedPosts].sort((a, b) => Number(b.views || 0) - Number(a.views || 0)).slice(0, 5);
-    const engagement = publishedPosts.reduce((sum, post) => sum + Number(post.comments || 0) + Number(post.upvotes || 0), 0);
-    const totalViews = publishedPosts.reduce((sum, post) => sum + Number(post.views || 0), 0);
-    return { drafts, review, scheduled, published, submitted, recent, recentPosts, writers, monthly, categories, categoryCount, topStories, totalViews, engagement, assignments: [...assignments.entries()].sort((a, b) => b[1] - a[1]) };
+    return { drafts, review, scheduled, published, recent, assignments: [...assignments.entries()].sort((a, b) => b[1] - a[1]) };
   }, [posts]);
 
   const statCards = [
@@ -220,7 +167,7 @@ export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
           </div>
         ))}
       </div>
-      <div style={{ color: muted, fontSize: 10, marginTop: 10 }}>Counts are based on the latest 500 article records returned by the newsroom query; reader-tip totals are exact database counts.</div>
+      <div style={{ color: muted, fontSize: 10, marginTop: 10 }}>Article workflow counts and recent stories reflect the latest 500 article records returned by the newsroom query; reader-tip totals are exact database counts.</div>
     </section>
   );
 }
