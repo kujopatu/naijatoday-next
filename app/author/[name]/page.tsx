@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { supabase, Post } from '@/lib/supabase';
+import { supabase, PostPreview } from '@/lib/supabase';
+import { getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
@@ -9,6 +10,8 @@ import { G } from '@/lib/theme';
 
 type Props = { params: Promise<{ name: string }> };
 export const revalidate = 600;
+
+const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { name } = await params;
@@ -22,13 +25,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AuthorPage({ params }: Props) {
   const author = decodeURIComponent((await params).name);
-  const [{ data }, { data: profile }, { count: articleCount }, { count: memberCount }] = await Promise.all([
-    supabase.from('posts').select('*').eq('published', true).eq('author', author).order('created_at', { ascending: false }).limit(100),
+  const [{ data }, { data: profile }, headerStats] = await Promise.all([
+    supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).eq('author', author).order('created_at', { ascending: false }).limit(100),
     supabase.from('author_profiles').select('author_name,bio,avatar_url,role_title,updated_at').eq('author_name', author).maybeSingle(),
-    supabase.from('posts').select('*', { count: 'exact', head: true }).eq('published', true),
-    supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'user'),
+    getSiteHeaderStats().catch(() => ({ articleCount: 0, memberCount: null })),
   ]);
-  const posts = (data ?? []) as Post[];
+  const posts = (data ?? []) as PostPreview[];
   const views = posts.reduce((sum, post) => sum + (typeof post.views === 'number' ? post.views : 0), 0);
   const ups = posts.reduce((sum, post) => sum + (typeof post.upvotes === 'number' ? post.upvotes : 0), 0);
   const roleTitle = profile?.role_title || 'NaijaToday Contributor';
@@ -43,7 +45,7 @@ export default async function AuthorPage({ params }: Props) {
 
   return (
     <>
-      <SiteHeader articleCount={articleCount ?? 0} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount ?? 0} memberCount={headerStats.memberCount ?? null} />
       <BreakingNewsBar />
       <CategoryPills />
       <JsonLd data={{
