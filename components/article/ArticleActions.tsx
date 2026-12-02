@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Post, supabase } from '@/lib/supabase';
+import { postPath } from '@/lib/posts';
+import { SITE_URL } from '@/lib/site';
 import { G } from '@/lib/theme';
 import { getVoterKey } from '@/lib/voter';
 import { useAuth } from '../AuthProvider';
@@ -49,7 +51,8 @@ export default function ArticleActions({ post }: { post: Post }) {
     setBusy(false);
   };
 
-  const url = () => (typeof window !== 'undefined' ? window.location.href : '');
+  // Share the stable canonical article URL, not a URL containing tracking or navigation parameters.
+  const url = () => `${SITE_URL}${postPath(post)}`;
   const open = (href: string) => window.open(href, '_blank', 'noopener,noreferrer,width=600,height=500');
   const enc = encodeURIComponent;
   const shareArticle = async () => {
