@@ -665,7 +665,7 @@ export default function AdminPanel() {
 
       {isAdmin && <AdminDiagnostic userEmail={userEmail} />}
 
-      <div className="admin-hybrid-layout" style={{ gridTemplateColumns: adminNavCollapsed ? "76px minmax(0, 1fr)" : "minmax(220px, 260px) minmax(0, 1fr)" }}>
+      <div className={`admin-hybrid-layout${adminNavCollapsed ? " is-collapsed" : ""}`}>
         <AdminNavigation
           groups={visibleMenuGroups}
           activeSection={activeSection}
@@ -1375,8 +1375,12 @@ export default function AdminPanel() {
           gap: 20px;
           align-items: start;
         }
+        .admin-hybrid-layout.is-collapsed {
+          grid-template-columns: 76px minmax(0, 1fr);
+        }
         @media (max-width: 760px) {
-          .admin-hybrid-layout {
+          .admin-hybrid-layout,
+          .admin-hybrid-layout.is-collapsed {
             grid-template-columns: minmax(0, 1fr);
             gap: 14px;
           }
