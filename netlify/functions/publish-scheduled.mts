@@ -65,13 +65,13 @@ async function publishFacebookQueue(supabase: any) {
   const graphVersion = process.env.META_GRAPH_API_VERSION || 'v27.0';
   const staleProcessingBefore = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   await supabase.from('facebook_publish_queue').update({ status: 'pending' })
-    .eq('status', 'processing').lt('last_attempt_at', staleProcessingBefore);
+    .eq('status', 'processing').or('last_attempt_at.is.null,last_attempt_at.lt.' + staleProcessingBefore);
 
   const { data: queue, error: queueError } = await supabase.from('facebook_publish_queue')
-    .select('id,content_type,content_id,attempts')
+    .select('id,content_type,content_id,attempts,last_attempt_at')
     .eq('status', 'pending')
     .order('created_at', { ascending: true })
-    .limit(10);
+    .limit(25);
 
   if (queueError) {
     console.error('Could not load Facebook publishing queue:', queueError.message);
@@ -83,6 +83,12 @@ async function publishFacebookQueue(supabase: any) {
   let failed = 0;
 
   for (const item of queue || []) {
+    // Back off repeated transient failures instead of retrying on every 5-minute run.
+    const priorAttempts = Number(item.attempts || 0);
+    const retryDelayMinutes = priorAttempts <= 0 ? 0 : priorAttempts === 1 ? 5 : priorAttempts === 2 ? 15 : 30;
+    const lastAttempt = item.last_attempt_at ? new Date(item.last_attempt_at).getTime() : 0;
+    if (retryDelayMinutes > 0 && lastAttempt && Date.now() - lastAttempt < retryDelayMinutes * 60 * 1000) continue;
+
     try {
       const nextAttempt = Number(item.attempts || 0) + 1;
       const { data: claimed, error: claimError } = await supabase.from('facebook_publish_queue')
@@ -136,9 +142,13 @@ async function publishFacebookQueue(supabase: any) {
         body: params.toString(),
         signal: AbortSignal.timeout(20000),
       });
-      const result = await response.json().catch(() => ({})) as { id?: string; error?: { message?: string } };
+      const result = await response.json().catch(() => ({})) as { id?: string; error?: { message?: string; code?: number; type?: string; error_subcode?: number } };
       if (!response.ok || result.error || !result.id) {
-        throw new Error(result.error?.message || 'Meta Graph API returned HTTP ' + response.status + '.');
+        const metaError = result.error;
+        const diagnostic = [metaError?.message || 'Meta Graph API request failed', 'HTTP ' + response.status, metaError?.type ? 'type ' + metaError.type : '', metaError?.code != null ? 'code ' + metaError.code : '', metaError?.error_subcode != null ? 'subcode ' + metaError.error_subcode : ''].filter(Boolean).join(' · ');
+        const error = new Error(diagnostic);
+        (error as Error & { metaCode?: number }).metaCode = metaError?.code;
+        throw error;
       }
 
       const { error: updateError } = await supabase.from('facebook_publish_queue').update({
@@ -155,7 +165,10 @@ async function publishFacebookQueue(supabase: any) {
       const attempts = Number(item.attempts || 0) + 1;
       const detail = error instanceof Error ? error.message.slice(0, 900) : 'Unknown Facebook publishing error.';
       const uncertainOutcome = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-      const status = attempts >= 4 || uncertainOutcome ? 'failed' : 'pending';
+      const metaCode = error instanceof Error ? (error as Error & { metaCode?: number }).metaCode : undefined;
+      // Invalid/expired credentials and invalid request parameters need human action, not repeated retries.
+      const permanentMetaError = metaCode === 190 || metaCode === 100 || metaCode === 10;
+      const status = attempts >= 4 || uncertainOutcome || permanentMetaError ? 'failed' : 'pending';
       const { error: updateError } = await supabase.from('facebook_publish_queue').update({
         status,
         attempts,
