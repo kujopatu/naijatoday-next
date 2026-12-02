@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useTheme } from '../ThemeProvider';
 
 type ActivityEntry = {
-  id: number;
+  id: string | number;
   action: string;
   detail: string | null;
   admin_email: string | null;
@@ -108,7 +108,7 @@ export default function ActivityLogPanel() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
           <div style={{ fontSize: 18, fontWeight: 700, color: text, marginBottom: 6, fontFamily: 'Georgia,serif' }}>📜 Admin Activity Log</div>
-          <div style={{ fontSize: 13, color: muted }}>Search and review up to 500 recent recorded admin actions.</div>
+          <div style={{ fontSize: 13, color: muted }}>Search and review up to 200 recent admin and editorial workflow events.</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={() => void load()} disabled={loading} style={{ background: 'transparent', color: text, border: `1px solid ${border}`, borderRadius: 8, padding: '9px 12px', cursor: loading ? 'wait' : 'pointer' }}>
@@ -162,7 +162,7 @@ export default function ActivityLogPanel() {
       )}
 
       <div style={{ fontSize: 11, color: muted, marginTop: 14 }}>
-        This log displays only actions that the application has recorded. It is not a complete record of every database or hosting-platform change. {log.length >= 500 ? 'The view is capped at the 500 most recent records.' : ''}
+        This log combines recorded admin actions with article assignment and review events. It is not a complete record of every database or hosting-platform change. {log.length >= 200 ? 'The view is capped at the 200 most recent combined records.' : ''}
       </div>
     </div>
   );
