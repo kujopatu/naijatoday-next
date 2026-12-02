@@ -17,7 +17,8 @@ type DateRange = '7' | '30' | '90' | 'all';
 const csvCell = (value: unknown) => {
   const raw = String(value ?? '');
   // Prefix spreadsheet formula-like values so exported user content is inert.
-  const firstNonWhitespace = raw.trimStart()[0] || '';\n  const safe = ['=', '+', '-', '@'].includes(firstNonWhitespace) ? "'" + raw : raw;
+  const firstNonWhitespace = raw.trimStart()[0] || '';
+  const safe = ['=', '+', '-', '@'].includes(firstNonWhitespace) ? "'" + raw : raw;
   return '"' + safe.replace(/"/g, '""') + '"';
 };
 
