@@ -58,7 +58,12 @@ export default function ArticleView({ post, html, related, authorProfile }: { po
   const hero = toCloudinaryWm(post.image, 1200);
   const isEmoji = !!post.image && !post.image.startsWith('http');
   const tags = (post.tags ?? []).filter(Boolean);
-  const date = post.created_at ? new Date(post.created_at).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  const publishedDate = post.published_at || post.created_at;
+  const date = publishedDate ? new Date(publishedDate).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  const updatedDate = post.updated_at && publishedDate
+    && new Date(post.updated_at).getTime() > new Date(publishedDate).getTime() + 60_000
+    ? new Date(post.updated_at).toLocaleDateString('en-NG', { year: 'numeric', month: 'long', day: 'numeric' })
+    : '';
   const isDesk = !post.author || post.author === 'NaijaToday Desk';
   // Nigeria is presented to readers under the National category route.
   const categoryHref = `/category/${post.category?.toLowerCase() === 'nigeria' ? 'national' : categorySlug(post.category)}`;
@@ -83,7 +88,9 @@ export default function ArticleView({ post, html, related, authorProfile }: { po
         <h1 className="article-title" style={{ fontFamily: 'Georgia,serif', fontSize: 32, lineHeight: 1.25, margin: '0 0 12px', color: text }}>{post.title}</h1>
         <div style={{ fontSize: 13, color: muted, marginBottom: 20 }}>
           By <strong>{post.author || 'NaijaToday Desk'}</strong>
-          {date && ` · ${date}`}{post.read_time && ` · ${post.read_time}`}{` · 👁 ${post.views ?? 0}`}
+          {date && <> · <time dateTime={publishedDate}>Published {date}</time></>}
+          {updatedDate && <> · <time dateTime={post.updated_at}>Updated {updatedDate}</time></>}
+          {post.read_time && ` · ${post.read_time}`}{` · 👁 ${post.views ?? 0}`}
         </div>
 
         {hero ? (
