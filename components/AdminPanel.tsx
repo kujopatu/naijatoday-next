@@ -91,12 +91,48 @@ export default function AdminPanel() {
 
   const [activeSection, setActiveSection] = useState(isAdmin ? 'overview' : isModerator ? 'forum' : isEditor ? 'editorial-workflow' : 'new');
   const [adminNavCollapsed, setAdminNavCollapsed] = useState(false);
+  const [workspacePreferencesReady, setWorkspacePreferencesReady] = useState(false);
   const visibleMenuGroups = isAdmin ? ADMIN_MENU_GROUPS : isModerator
     ? ADMIN_MENU_GROUPS.filter((group) => group.label === 'Community & Users').map((group) => ({ ...group, items: group.items.filter(([key]) => key === 'forum' || key === 'reports') }))
     : ADMIN_MENU_GROUPS.filter((group) => group.label === 'Articles & Publishing').map((group) => ({
         ...group,
         items: group.items.filter(([key]) => key === 'new' || key === 'manage' || (isEditor && (key === 'story-tips' || key === 'editorial-workflow' || key === 'assignments')) || (isWriter && key === 'assignments')),
       }));
+
+  // Restore the last authorised workspace section and sidebar preference on this browser.
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('naijatoday-admin-workspace-v1');
+      if (saved) {
+        const preferences = JSON.parse(saved) as { activeSection?: unknown; navCollapsed?: unknown };
+        const allowedSections = new Set(visibleMenuGroups.flatMap((group) => group.items.map(([key]) => key)));
+        if (typeof preferences.activeSection === 'string' && allowedSections.has(preferences.activeSection)) {
+          setActiveSection(preferences.activeSection);
+        }
+        if (typeof preferences.navCollapsed === 'boolean') {
+          setAdminNavCollapsed(preferences.navCollapsed);
+        }
+      }
+    } catch {
+      // Keep the default workspace if browser storage is unavailable or invalid.
+    }
+    setWorkspacePreferencesReady(true);
+    // Restore once for the signed-in role; inaccessible sections are ignored.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, isModerator, isEditor, isWriter]);
+
+  useEffect(() => {
+    if (!workspacePreferencesReady) return;
+    try {
+      window.localStorage.setItem('naijatoday-admin-workspace-v1', JSON.stringify({
+        activeSection,
+        navCollapsed: adminNavCollapsed,
+      }));
+    } catch {
+      // Navigation continues normally if browser storage is unavailable.
+    }
+  }, [activeSection, adminNavCollapsed, workspacePreferencesReady]);
+
   const [pendingCount, setPendingCount] = useState(0);
   type ActivityEntry = { id: number; action: string; detail: string | null; admin_email: string | null; created_at: string };
   type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number };
