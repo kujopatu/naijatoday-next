@@ -72,17 +72,17 @@ const emptyForm: ArticleForm = {
 
 const ADMIN_MENU_GROUPS: { label: string; items: [string, string][] }[] = [
   { label: 'Dashboard', items: [['command-centre', '⚡ Command Centre'], ['overview', '📊 Site Analytics']] },
-  { label: 'Articles & Publishing', items: [['editorial-workflow', '🗂️ Editorial Workflow'], ['assignments', '📝 Assignments & Approval'], ['new', '✍️ Write New Article'], ['manage', '📋 Manage Articles'], ['story-tips', '📨 Reader News Tips'], ['breaking', '🔴 Breaking News'], ['ai-newsroom', '🤖 AI Newsroom Monitor']] },
+  { label: 'Articles & Publishing', items: [['editorial-workflow', '🗂️ Editorial Workflow'], ['assignments', '📝 Assignments & Approval'], ['new', '✍️ Write New Article'], ['manage', '📋 Manage Articles'], ['story-tips', '📨 Reader News Tips'], ['breaking', '🔴 Breaking News'], ['ai-newsroom', '🤖 AI Newsroom Monitor'], ['publishing-monitor', '📣 Publishing Operations']] },
   { label: 'Community & Users', items: [['forum', '💬 Forum Manager'], ['reports', '🚩 Reports'], ['moderators', '🛡️ Moderators'], ['users', '👥 User Management'], ['team', '🧑‍💻 Editorial Team'], ['authors', '✍️ Author Profiles']] },
   { label: 'Content & Engagement', items: [['trends', '🔥 Trend Manager'], ['social', '🔗 Social Links'], ['polls', '🗳️ Poll Analytics'], ['products', '🛍️ Products / Resources']] },
   { label: 'Services & Updates', items: [['jobs', '💼 Jobs & Scholarships'], ['fuel', '⛽ Fuel Prices'], ['dataplans', '📱 Data Plans'], ['fixtures', '⚽ Fixtures & Scores']] },
-  { label: 'Website Tools', items: [['activity-centre', '🔔 Activity Centre'], ['sitemap', '🗺️ Sitemap'], ['tools', '🛠️ Admin Tools']] },
+  { label: 'Website Tools', items: [['activity-centre', '🔔 Activity Centre'],\n                ['publishing-monitor', '📣 Publishing Operations'], ['sitemap', '🗺️ Sitemap'], ['tools', '🛠️ Admin Tools']] },
 ];
 
 // Tabs with a real implementation below. Everything else in TABS renders
 // a plain "coming soon" placeholder — kept visible so the panel's shape
 // matches the original, but honest about what's actually built.
-const BUILT_TABS = new Set(['command-centre', 'overview', 'activity-centre', 'new', 'manage', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
+const BUILT_TABS = new Set(['command-centre', 'overview', 'activity-centre', 'publishing-monitor', 'new', 'manage', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
 
 export default function AdminPanel() {
   const { userEmail, isAdmin, isEditor, isWriter, isModerator, canModerate } = useAuth();
@@ -135,9 +135,9 @@ export default function AdminPanel() {
 
   const [pendingCount, setPendingCount] = useState(0);
   type ActivityEntry = { id: number; action: string; detail: string | null; admin_email: string | null; created_at: string };
-  type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number };
-  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
-  const [activityStats, setActivityStats] = useState<ActivityStats>({ draftArticles: 0, readerTips: 0, forumQueue: 0, reports: 0, facebookFailed: 0, aiFailed: 0, aiReview: 0 });
+  type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };\n  type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };
+  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);\n  const [publishingEntries, setPublishingEntries] = useState<PublishingEntry[]>([]);
+  const [activityStats, setActivityStats] = useState<ActivityStats>({ draftArticles: 0, readerTips: 0, forumQueue: 0, reports: 0, facebookFailed: 0, aiFailed: 0, aiReview: 0, scheduledArticles: 0, facebookPending: 0, facebookProcessing: 0, facebookPublished: 0 });
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState('');
   // Count of forum threads waiting for approval (shown on the Queue tab).
@@ -251,7 +251,7 @@ export default function AdminPanel() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to load admin activity.');
-      setActivityEntries(Array.isArray(result.entries) ? result.entries : []);
+      setActivityEntries(Array.isArray(result.entries) ? result.entries : []);\n      setPublishingEntries(Array.isArray(result.publishingRecent) ? result.publishingRecent : []);
       if (result.stats) setActivityStats(result.stats as ActivityStats);
     } catch (error) {
       setActivityError(error instanceof Error ? error.message : 'Unable to load admin activity.');
@@ -759,7 +759,7 @@ export default function AdminPanel() {
             'story-tips': activityStats.readerTips,
             forum: activityStats.forumQueue,
             reports: activityStats.reports,
-            'ai-newsroom': activityStats.aiReview + activityStats.aiFailed,
+            'ai-newsroom': activityStats.aiReview + activityStats.aiFailed,\n            'publishing-monitor': activityStats.facebookPending + activityStats.facebookFailed,
           }}
         />
         <main className="admin-hybrid-content" style={{ minWidth: 0 }}>
@@ -800,7 +800,7 @@ export default function AdminPanel() {
               ['Open reports', activityStats.reports, 'reports', '🚩'],
               ['AI drafts to review', activityStats.aiReview, 'ai-newsroom', '🤖'],
               ['AI generation failures', activityStats.aiFailed, 'ai-newsroom', '⚠️'],
-              ['Facebook publishing failures', activityStats.facebookFailed, 'tools', '📣'],
+              ['Facebook publishing failures', activityStats.facebookFailed, 'publishing-monitor', '📣'],\n              ['Scheduled articles', activityStats.scheduledArticles, 'publishing-monitor', '🗓️'],\n              ['Facebook queue waiting', activityStats.facebookPending, 'publishing-monitor', '⏳'],
             ] as [string, number, string, string][]).map(([label, count, destination, icon]) => (
               <button key={label} type="button" onClick={() => setActiveSection(destination)} style={{ textAlign: 'left', padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: card, color: text, cursor: 'pointer' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -817,7 +817,7 @@ export default function AdminPanel() {
               <div style={{ color: text, fontSize: 14, fontWeight: 800, marginBottom: 10 }}>Publishing health</div>
               {activityStats.facebookFailed > 0 || activityStats.aiFailed > 0 ? (
                 <div style={{ display: 'grid', gap: 8 }}>
-                  {activityStats.facebookFailed > 0 && <button type="button" onClick={() => setActiveSection('tools')} style={{ textAlign: 'left', border: '1px solid #d98b83', borderRadius: 8, background: darkMode ? '#321f24' : '#fff5f3', color: text, padding: 10, cursor: 'pointer', fontSize: 12 }}>⚠️ {activityStats.facebookFailed} Facebook queue item(s) failed — inspect publishing tools</button>}
+                  {activityStats.facebookFailed > 0 && <button type="button" onClick={() => setActiveSection('publishing-monitor')} style={{ textAlign: 'left', border: '1px solid #d98b83', borderRadius: 8, background: darkMode ? '#321f24' : '#fff5f3', color: text, padding: 10, cursor: 'pointer', fontSize: 12 }}>⚠️ {activityStats.facebookFailed} Facebook queue item(s) failed — inspect publishing tools</button>}
                   {activityStats.aiFailed > 0 && <button type="button" onClick={() => setActiveSection('ai-newsroom')} style={{ textAlign: 'left', border: '1px solid #d98b83', borderRadius: 8, background: darkMode ? '#321f24' : '#fff5f3', color: text, padding: 10, cursor: 'pointer', fontSize: 12 }}>⚠️ {activityStats.aiFailed} AI generation failure(s) — inspect AI Newsroom</button>}
                 </div>
               ) : <div style={{ fontSize: 12, color: muted }}>No failed Facebook or AI generation jobs are currently recorded.</div>}
@@ -874,7 +874,7 @@ export default function AdminPanel() {
             {activityStats.aiFailed > 0 || activityStats.facebookFailed > 0 ? (
               <div style={{ display: 'grid', gap: 8 }}>
                 {activityStats.aiFailed > 0 && <button type="button" onClick={() => setActiveSection('ai-newsroom')} style={{ textAlign: 'left', padding: 12, borderRadius: 8, border: `1px solid ${darkMode ? '#7f3434' : '#f0c2bd'}`, background: darkMode ? '#321f24' : '#fff5f3', color: text, cursor: 'pointer' }}>⚠️ <strong>{activityStats.aiFailed} AI generation failures</strong><span style={{ display: 'block', color: muted, fontSize: 12, marginTop: 3 }}>Open AI Newsroom to inspect failed items and their recorded error messages.</span></button>}
-                {activityStats.facebookFailed > 0 && <button type="button" onClick={() => setActiveSection('tools')} style={{ textAlign: 'left', padding: 12, borderRadius: 8, border: `1px solid ${darkMode ? '#7f3434' : '#f0c2bd'}`, background: darkMode ? '#321f24' : '#fff5f3', color: text, cursor: 'pointer' }}>⚠️ <strong>{activityStats.facebookFailed} Facebook publishing failures</strong><span style={{ display: 'block', color: muted, fontSize: 12, marginTop: 3 }}>Open Admin Tools and review the Facebook publishing queue.</span></button>}
+                {activityStats.facebookFailed > 0 && <button type="button" onClick={() => setActiveSection('publishing-monitor')} style={{ textAlign: 'left', padding: 12, borderRadius: 8, border: `1px solid ${darkMode ? '#7f3434' : '#f0c2bd'}`, background: darkMode ? '#321f24' : '#fff5f3', color: text, cursor: 'pointer' }}>⚠️ <strong>{activityStats.facebookFailed} Facebook publishing failures</strong><span style={{ display: 'block', color: muted, fontSize: 12, marginTop: 3 }}>Open Publishing Operations to inspect the Facebook queue and publishing history.</span></button>}
               </div>
             ) : <div style={{ padding: 12, borderRadius: 8, background: darkMode ? '#142b22' : '#edf7f0', color: darkMode ? '#a8e0bd' : '#216b3e', fontSize: 13 }}>✓ No failed Facebook publishing or AI generation jobs are currently recorded.</div>}
           </div>
@@ -890,6 +890,58 @@ export default function AdminPanel() {
                       {entry.admin_email && <div style={{ color: muted, fontSize: 10, marginTop: 3 }}>{entry.admin_email}</div>}
                     </div>
                     <time dateTime={entry.created_at} style={{ color: muted, fontSize: 10, whiteSpace: 'nowrap' }}>{new Date(entry.created_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {isAdmin && activeSection === 'publishing-monitor' && (
+        <section style={{ display: 'grid', gap: 14 }}>
+          <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontSize: 19, fontWeight: 800, color: text }}>📣 Publishing Operations</div>
+                <div style={{ color: muted, fontSize: 12, marginTop: 3 }}>Scheduled article publishing and Facebook Page distribution queue</div>
+              </div>
+              <button type="button" onClick={loadActivityCentre} disabled={activityLoading} style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '9px 13px', background: darkMode ? '#182334' : '#f2f5f8', color: text, cursor: activityLoading ? 'wait' : 'pointer', fontWeight: 700 }}>{activityLoading ? 'Refreshing…' : '↻ Refresh status'}</button>
+            </div>
+            {activityError && <div role="alert" style={{ padding: 12, marginTop: 12, borderRadius: 8, background: darkMode ? '#3b1d22' : '#fff0ef', color: darkMode ? '#ffb4ae' : '#a3261c', fontSize: 13 }}>{activityError}</div>}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10, marginTop: 18 }}>
+              {([
+                ['Scheduled articles', activityStats.scheduledArticles, '🗓️'],
+                ['Facebook waiting', activityStats.facebookPending, '⏳'],
+                ['Facebook processing', activityStats.facebookProcessing, '🔄'],
+                ['Facebook published', activityStats.facebookPublished, '✓'],
+                ['Facebook failed', activityStats.facebookFailed, '⚠️'],
+              ] as [string, number, string][]).map(([label, count, icon]) => (
+                <div key={label} style={{ padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: darkMode ? '#111827' : '#f7f9fc' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{icon}</span><strong style={{ color: label.includes('failed') && count > 0 ? '#d04438' : text, fontSize: 23 }}>{count}</strong></div>
+                  <div style={{ color: muted, fontSize: 11, marginTop: 7 }}>{label}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ color: muted, fontSize: 11, marginTop: 12 }}>The scheduled publisher checks every five minutes. This screen refreshes on demand and does not run background polling.</div>
+          </div>
+
+          <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: text, marginBottom: 12 }}>Recent Facebook publishing history</div>
+            {publishingEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>No Facebook queue records are available yet.</div> : (
+              <div style={{ display: 'grid', gap: 0 }}>
+                {publishingEntries.map((entry) => (
+                  <div key={entry.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, padding: '12px 2px', borderBottom: `1px solid ${border}` }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ color: text, fontSize: 12, fontWeight: 750 }}>{entry.title}</div>
+                      <div style={{ color: muted, fontSize: 11, marginTop: 3 }}>{entry.content_type.replace(/_/g, ' ')} · {entry.attempts} attempt(s)</div>
+                      {entry.last_error && <div style={{ color: '#d04438', fontSize: 11, marginTop: 4, overflowWrap: 'anywhere' }}>Last error: {entry.last_error}</div>}
+                      {entry.facebook_post_id && <a href={`https://www.facebook.com/${entry.facebook_post_id}`} target="_blank" rel="noreferrer" style={{ display: 'inline-block', color: G.green, fontSize: 11, marginTop: 4, fontWeight: 700 }}>Open Facebook post ↗</a>}
+                    </div>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <span style={{ display: 'inline-block', padding: '3px 7px', borderRadius: 12, background: entry.status === 'published' ? (darkMode ? '#173526' : '#e8f5ec') : entry.status === 'failed' ? (darkMode ? '#3b1d22' : '#fff0ef') : (darkMode ? '#202b3b' : '#eef2f7'), color: entry.status === 'published' ? G.green : entry.status === 'failed' ? '#d04438' : text, fontSize: 10, fontWeight: 800 }}>{entry.status.toUpperCase()}</span>
+                      <div style={{ color: muted, fontSize: 10, marginTop: 6 }}>{new Date(entry.published_at || entry.last_attempt_at || entry.created_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+                    </div>
                   </div>
                 ))}
               </div>
