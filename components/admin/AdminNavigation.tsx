@@ -16,6 +16,7 @@ type Props = {
   isAdmin: boolean;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
+  badgeCounts?: Record<string, number>;
 };
 
 const QUICK_ACTIONS: [string, string][] = [
@@ -27,6 +28,7 @@ const QUICK_ACTIONS: [string, string][] = [
   ['reports', '🚩 Review reports'],
   ['editorial-workflow', '🗂️ Editorial workflow'],
   ['assignments', '📝 Assignments'],
+  ['activity-centre', '🔔 Activity Centre'],
 ];
 const STORAGE_KEY = 'naijatoday-admin-navigation-v1';
 const MAX_PINNED = 6;
@@ -44,6 +46,7 @@ export default function AdminNavigation({
   isAdmin,
   collapsed,
   onCollapsedChange,
+  badgeCounts = {},
 }: Props) {
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string[]>(groups.map((group) => group.label));
@@ -282,7 +285,8 @@ export default function AdminNavigation({
                             textAlign: 'left', fontSize: 11, fontWeight: activeSection === key ? 750 : 500, cursor: 'pointer',
                           }}
                         >
-                          {label}
+                          <span>{label}</span>
+                          {(badgeCounts[key] ?? 0) > 0 && <span aria-label={`${badgeCounts[key]} pending`} style={{ float: 'right', marginLeft: 6, minWidth: 18, padding: '1px 5px', borderRadius: 10, background: '#b42318', color: '#fff', textAlign: 'center', fontSize: 10, fontWeight: 800 }}>{badgeCounts[key] > 99 ? '99+' : badgeCounts[key]}</span>}
                         </button>
                         <button
                           type="button"
@@ -306,6 +310,7 @@ export default function AdminNavigation({
 
       {collapsed && (
         <div style={{ display: 'grid', gap: 7 }}>
+          <button type="button" title="Activity Centre" onClick={() => navigate('activity-centre')} style={{ border: `1px solid ${border}`, background: activeSection === 'activity-centre' ? activeBg : surface, color: text, borderRadius: 8, padding: 9, cursor: 'pointer' }}>🔔</button>
           <button type="button" title="Dashboard overview" onClick={() => navigate('overview')} style={{ border: `1px solid ${border}`, background: activeSection === 'overview' ? activeBg : surface, color: text, borderRadius: 8, padding: 9, cursor: 'pointer' }}>📊</button>
           {groups.map((group) => (
             <button
