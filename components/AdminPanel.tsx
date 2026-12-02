@@ -252,6 +252,22 @@ export default function AdminPanel() {
     fontFamily: 'Georgia,serif',
   };
   const statCard: React.CSSProperties = { background: card, border: `1px solid ${border}`, borderRadius: 10, padding: 16, textAlign: 'center' };
+  const articlePlainText = form.content
+    .replace(/<(script|style)[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#?\w+;/g, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim();
+  const articleWordCount = articlePlainText ? articlePlainText.split(' ').length : 0;
+  const publishChecks = [
+    { label: 'Headline added', detail: form.title.trim() ? `${form.title.trim().length} characters` : 'Add an article headline', ok: Boolean(form.title.trim()) },
+    { label: 'Homepage summary added', detail: form.excerpt.trim() ? `${form.excerpt.trim().length} characters` : 'Add a short summary', ok: Boolean(form.excerpt.trim()) },
+    { label: 'Article content added', detail: `${articleWordCount.toLocaleString()} words`, ok: articleWordCount >= 300, advisory: articleWordCount > 0 && articleWordCount < 300 },
+    { label: 'Featured image selected', detail: /^https?:\\/\\//i.test(form.image) ? 'Image URL attached' : 'Using the default icon — consider adding an image', ok: /^https?:\\/\\//i.test(form.image), advisory: true },
+    { label: 'Category selected', detail: form.category || 'Choose a category', ok: Boolean(form.category) },
+  ];
 
   // ---------- Articles ----------
 
@@ -1237,9 +1253,29 @@ export default function AdminPanel() {
             ))}
           </div>
 
+          {!isWriter && (
+            <section aria-label="Publishing readiness check" style={{ border: `1px solid ${border}`, borderRadius: 10, padding: 14, marginBottom: 18, background: darkMode ? '#111925' : '#f7f9fc' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: text }}>📋 Publishing readiness</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: publishChecks.every((check) => check.ok || check.advisory) ? G.green : G.gold }}>
+                  {publishChecks.filter((check) => check.ok).length} of {publishChecks.length} checks passed
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8 }}>
+                {publishChecks.map((check) => (
+                  <div key={check.label} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 11, color: text }}>
+                    <span aria-hidden="true" style={{ color: check.ok ? G.green : check.advisory ? G.gold : G.red, fontWeight: 900 }}>{check.ok ? '✓' : check.advisory ? '!' : '○'}</span>
+                    <span><strong>{check.label}</strong><span style={{ display: 'block', color: muted, marginTop: 2, lineHeight: 1.4 }}>{check.detail}</span></span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize: 10, color: muted, marginTop: 9 }}>These are editorial suggestions, not publishing restrictions. A shorter article or missing image will not prevent you from publishing.</div>
+            </section>
+          )}
+
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button
-              onClick={() => handleSave(false)}
+              onClick={() => handleSave(false)
               disabled={saving}
               style={{
                 background: 'transparent',
