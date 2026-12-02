@@ -28,7 +28,7 @@ const QUICK_ACTIONS: [string, string][] = [
   ['reports', '🚩 Review reports'],
   ['editorial-workflow', '🗂️ Editorial workflow'],
   ['assignments', '📝 Assignments'],
-  ['activity-centre', '🔔 Activity Centre'],
+  ['activity-centre', '🔔 Activity Centre'],\n                ['publishing-monitor', '📣 Publishing operations'],\n  ['publishing-monitor', '📣 Publishing operations'],
 ];
 const STORAGE_KEY = 'naijatoday-admin-navigation-v1';
 const MAX_PINNED = 6;
