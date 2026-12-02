@@ -61,13 +61,14 @@ export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
     const review = unpublished.filter(post => ['review', 'in_review', 'pending', 'awaiting_review', 'submitted'].includes((post.workflow_status || '').toLowerCase()));
     const drafts = unpublished.filter(post => !scheduled.includes(post) && !review.includes(post));
     const published = posts.filter(post => post.published === true);
+    const unassigned = unpublished.filter(post => !post.assigned_to);
     const recent = [...published].sort((a, b) => new Date(b.published_at || b.created_at || 0).getTime() - new Date(a.published_at || a.created_at || 0).getTime()).slice(0, 6);
     const assignments = new Map<string, number>();
     posts.filter(post => post.published === false && post.assigned_to).forEach(post => {
       const name = post.assigned_to as string;
       assignments.set(name, (assignments.get(name) || 0) + 1);
     });
-    return { drafts, review, scheduled, published, recent, assignments: [...assignments.entries()].sort((a, b) => b[1] - a[1]) };
+    return { drafts, review, scheduled, published, recent, unassigned, assignments: [...assignments.entries()].sort((a, b) => b[1] - a[1]) };
   }, [posts]);
 
   const statCards = [
@@ -75,6 +76,7 @@ export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
     { label: 'Draft articles', value: stats.drafts.length, icon: '📝', color: muted, action: 'manage' },
     { label: 'Awaiting approval', value: stats.review.length, icon: '🔎', color: '#d97706', action: 'manage' },
     { label: 'Scheduled articles', value: stats.scheduled.length, icon: '🗓️', color: '#6478d3', action: 'manage' },
+    { label: 'Unassigned articles', value: stats.unassigned.length, icon: '👤', color: '#d97706', action: 'assignments' },
     { label: 'Published stories', value: stats.published.length, icon: '📰', color: G.green, action: 'manage' },
   ];
 
@@ -134,6 +136,19 @@ export default function EditorialWorkflowDashboard({ onNavigate }: Props) {
             </div>
           ))}
           <button onClick={() => onNavigate('assignments')} style={{ ...actionButton, marginTop: 13, width: '100%' }}>Manage article assignments →</button>
+        </div>
+
+        <div style={panel}>
+          <div style={{ color: text, fontWeight: 800, fontSize: 14, marginBottom: 12 }}>👤 Unassigned work</div>
+          {loading ? <div style={{ color: muted, fontSize: 12 }}>Loading unassigned articles…</div> : stats.unassigned.length === 0 ? (
+            <div style={{ color: muted, fontSize: 12, lineHeight: 1.6 }}>All currently loaded unpublished articles have an assigned editor.</div>
+          ) : stats.unassigned.slice(0, 6).map(post => (
+            <div key={post.id} style={{ padding: '8px 0', borderBottom: `1px solid ${border}` }}>
+              <div style={{ color: text, fontSize: 12, fontWeight: 700, lineHeight: 1.4 }}>{post.title || 'Untitled article'}</div>
+              <div style={{ color: muted, fontSize: 10, marginTop: 3 }}>{post.category} · {post.workflow_status || 'Draft'}</div>
+            </div>
+          ))}
+          <button onClick={() => onNavigate('assignments')} style={{ ...actionButton, marginTop: 13, width: '100%' }}>Assign editors →</button>
         </div>
 
         <div style={panel}>
