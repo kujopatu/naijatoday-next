@@ -135,7 +135,7 @@ export default function AdminPanel() {
   }, [activeSection, adminNavCollapsed, workspacePreferencesReady]);
 
   const [pendingCount, setPendingCount] = useState(0);
-  type ActivityEntry = { id: number; action: string; detail: string | null; admin_email: string | null; created_at: string };
+  type ActivityEntry = { id: string | number; action: string; detail: string | null; admin_email: string | null; created_at: string };
   type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };
   type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };
   type ScheduledEntry = { id: string; title: string; category: string; scheduled_at: string | null };
