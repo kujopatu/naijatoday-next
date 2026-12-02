@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       if (error) throw error;
       return NextResponse.json({ count: count ?? 0 });
     }
-    const [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult] = await Promise.all([
+    const [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult, scheduledListResult] = await Promise.all([
       admin.from('admin_activity_log').select('id,action,detail,admin_email,created_at').order('created_at', { ascending: false }).limit(30),
       admin.from('posts').select('id', { count: 'exact', head: true }).eq('published', false),
       admin.from('story_submissions').select('id', { count: 'exact', head: true }).in('status', ['new', 'reviewing']),
@@ -52,8 +52,9 @@ export async function GET(request: NextRequest) {
       admin.from('facebook_publish_queue').select('id', { count: 'exact', head: true }).eq('status', 'processing'),
       admin.from('facebook_publish_queue').select('id', { count: 'exact', head: true }).eq('status', 'published'),
       admin.from('facebook_publish_queue').select('id,content_type,content_id,status,attempts,created_at,last_attempt_at,published_at,last_error,facebook_post_id').order('created_at', { ascending: false }).limit(15),
+      admin.from('posts').select('id,title,category,scheduled_at').eq('published', false).eq('workflow_status', 'scheduled').order('scheduled_at', { ascending: true }).limit(10),
     ]);
-    const results = [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult];
+    const results = [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult, scheduledListResult];
     const failed = results.find((result) => result.error);
     if (failed?.error) throw failed.error;
 
@@ -68,6 +69,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       entries: activityResult.data ?? [],
+      scheduledItems: scheduledListResult.data ?? [],
       publishingRecent: (queueRecentResult.data ?? []).map((item) => ({
         ...item,
         title: item.content_type === 'article' ? articleTitles.get(item.content_id) ?? 'Article unavailable' : 'Forum discussion',
