@@ -742,7 +742,7 @@ export default function AdminPanel() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
             <div>
               <div style={{ fontSize: 19, fontWeight: 800, color: text }}>🔔 Admin Activity Centre</div>
-              <div style={{ color: muted, fontSize: 12, marginTop: 3 }}>Review queues, publishing alerts and recent administrator activity</div>
+              <div style={{ color: muted, fontSize: 12, marginTop: 3 }}>Review queues, publishing alerts and recent administrator and system activity</div>
             </div>
             <button type="button" onClick={loadActivityCentre} disabled={activityLoading} style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '9px 13px', background: darkMode ? '#182334' : '#f2f5f8', color: text, cursor: activityLoading ? 'wait' : 'pointer', fontWeight: 700 }}>
               {activityLoading ? 'Refreshing…' : '↻ Refresh'}
@@ -774,7 +774,7 @@ export default function AdminPanel() {
             ) : <div style={{ padding: 12, borderRadius: 8, background: darkMode ? '#142b22' : '#edf7f0', color: darkMode ? '#a8e0bd' : '#216b3e', fontSize: 13 }}>✓ No failed Facebook publishing or AI generation jobs are currently recorded.</div>}
           </div>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 800, color: text, marginBottom: 9 }}>Recent admin activity</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: text, marginBottom: 9 }}>Recent workspace activity</div>
             {activityLoading && activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>Loading activity…</div> : activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>No activity has been recorded yet.</div> : (
               <div style={{ display: 'grid', gap: 0 }}>
                 {activityEntries.slice(0, 30).map((entry) => (
