@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
       if (error) throw error;
       return NextResponse.json({ count: count ?? 0 });
     }
-    const [activityResult, draftResult, tipResult, forumResult, reportResult, facebookResult, aiFailedResult, aiReviewResult] = await Promise.all([
+    const [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult] = await Promise.all([
       admin.from('admin_activity_log').select('id,action,detail,admin_email,created_at').order('created_at', { ascending: false }).limit(30),
       admin.from('posts').select('id', { count: 'exact', head: true }).eq('published', false),
       admin.from('story_submissions').select('id', { count: 'exact', head: true }).in('status', ['new', 'reviewing']),
@@ -47,20 +47,43 @@ export async function GET(request: NextRequest) {
       admin.from('facebook_publish_queue').select('id', { count: 'exact', head: true }).eq('status', 'failed'),
       admin.from('ai_newsroom_items').select('id', { count: 'exact', head: true }).eq('status', 'generation_failed'),
       admin.from('ai_newsroom_items').select('id', { count: 'exact', head: true }).eq('status', 'generated'),
+      admin.from('posts').select('id', { count: 'exact', head: true }).eq('published', false).eq('workflow_status', 'scheduled'),
+      admin.from('facebook_publish_queue').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      admin.from('facebook_publish_queue').select('id', { count: 'exact', head: true }).eq('status', 'processing'),
+      admin.from('facebook_publish_queue').select('id', { count: 'exact', head: true }).eq('status', 'published'),
+      admin.from('facebook_publish_queue').select('id,content_type,content_id,status,attempts,created_at,last_attempt_at,published_at,last_error,facebook_post_id').order('created_at', { ascending: false }).limit(15),
     ]);
-    const results = [activityResult, draftResult, tipResult, forumResult, reportResult, facebookResult, aiFailedResult, aiReviewResult];
+    const results = [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult];
     const failed = results.find((result) => result.error);
     if (failed?.error) throw failed.error;
+
+    const articleIds = [...new Set((queueRecentResult.data ?? [])
+      .filter((item) => item.content_type === 'article')
+      .map((item) => item.content_id))];
+    const articleResult = articleIds.length
+      ? await admin.from('posts').select('id,title').in('id', articleIds)
+      : { data: [], error: null };
+    if (articleResult.error) throw articleResult.error;
+    const articleTitles = new Map((articleResult.data ?? []).map((post) => [post.id, post.title]));
+
     return NextResponse.json({
       entries: activityResult.data ?? [],
+      publishingRecent: (queueRecentResult.data ?? []).map((item) => ({
+        ...item,
+        title: item.content_type === 'article' ? articleTitles.get(item.content_id) ?? 'Article unavailable' : 'Forum discussion',
+      })),
       stats: {
         draftArticles: draftResult.count ?? 0,
         readerTips: tipResult.count ?? 0,
         forumQueue: forumResult.count ?? 0,
         reports: reportResult.count ?? 0,
-        facebookFailed: facebookResult.count ?? 0,
+        facebookFailed: facebookFailedResult.count ?? 0,
         aiFailed: aiFailedResult.count ?? 0,
         aiReview: aiReviewResult.count ?? 0,
+        scheduledArticles: scheduledResult.count ?? 0,
+        facebookPending: facebookPendingResult.count ?? 0,
+        facebookProcessing: facebookProcessingResult.count ?? 0,
+        facebookPublished: facebookPublishedResult.count ?? 0,
       },
     });
   } catch (error) {
