@@ -158,7 +158,9 @@ export default function AdminPanel() {
   const [posts, setPosts] = useState<AdminPostRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedPosts, setSelectedPosts] = useState<string[]>([]);
-  const [articleStatusFilter, setArticleStatusFilter] = useState<'all' | 'published' | 'unpublished'>('all');
+  const [articleStatusFilter, setArticleStatusFilter] = useState<'all' | 'published' | 'unpublished' | 'featured' | 'breaking'>('all');
+  const [articleCategoryFilter, setArticleCategoryFilter] = useState('all');
+  const [articleSort, setArticleSort] = useState<'newest' | 'oldest' | 'most-viewed' | 'title'>('newest');
   const [articleSearch, setArticleSearch] = useState('');
   const [facebookGroupDraft, setFacebookGroupDraft] = useState<{ title: string; text: string } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -538,10 +540,18 @@ export default function AdminPanel() {
   const visibleManagePosts = posts.filter((post) => {
     const matchesStatus = articleStatusFilter === 'all'
       || (articleStatusFilter === 'published' && post.published !== false)
-      || (articleStatusFilter === 'unpublished' && post.published === false);
+      || (articleStatusFilter === 'unpublished' && post.published === false)
+      || (articleStatusFilter === 'featured' && post.featured === true)
+      || (articleStatusFilter === 'breaking' && post.breaking === true);
+    const matchesCategory = articleCategoryFilter === 'all' || post.category === articleCategoryFilter;
     const query = articleSearch.trim().toLowerCase();
     const matchesSearch = !query || [post.title, post.category, post.author].some((value) => (value || '').toLowerCase().includes(query));
-    return matchesStatus && matchesSearch;
+    return matchesStatus && matchesCategory && matchesSearch;
+  }).sort((a, b) => {
+    if (articleSort === 'oldest') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    if (articleSort === 'most-viewed') return (b.views || 0) - (a.views || 0);
+    if (articleSort === 'title') return (a.title || '').localeCompare(b.title || '');
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
   const toggleSelectAll = () => setSelectedPosts((selected) => {
     const visibleIds = visibleManagePosts.map((post) => post.id);
@@ -566,13 +576,14 @@ export default function AdminPanel() {
     }
   };
 
-  const handleBulkToggle = async (field: 'published' | 'featured', value: boolean) => {
+  const handleBulkToggle = async (field: 'published' | 'featured' | 'breaking' | 'hot', value: boolean) => {
     if (selectedPosts.length === 0) return;
     try {
       const { error } = await supabase.from('posts').update({ [field]: value }).in('id', selectedPosts);
       if (error) showToast('Error: ' + error.message);
       else {
         showToast(`Updated ${selectedPosts.length} article(s)`);
+        logActivity(`Bulk ${value ? 'enabled' : 'disabled'} ${field}`, `${selectedPosts.length} article(s)`);
         setSelectedPosts([]);
         loadPosts();
       }
@@ -1340,7 +1351,30 @@ export default function AdminPanel() {
               <option value="all">All articles</option>
               <option value="published">Published</option>
               <option value="unpublished">Draft / Unpublished</option>
+              <option value="featured">Featured articles</option>
+              <option value="breaking">Breaking news</option>
             </select>
+            <select
+              value={articleCategoryFilter}
+              onChange={(event) => { setArticleCategoryFilter(event.target.value); setSelectedPosts([]); }}
+              aria-label="Filter articles by category"
+              style={{ flex: '0 1 190px', minWidth: 150, padding: '10px 12px', borderRadius: 8, border: `1px solid ${border}`, background: card, color: text, fontSize: 13, cursor: 'pointer' }}
+            >
+              <option value="all">All categories</option>
+              {[...new Set(posts.map((post) => post.category).filter(Boolean))].sort().map((category) => <option key={category} value={category}>{category}</option>)}
+            </select>
+            <select
+              value={articleSort}
+              onChange={(event) => setArticleSort(event.target.value as 'newest' | 'oldest' | 'most-viewed' | 'title')}
+              aria-label="Sort articles"
+              style={{ flex: '0 1 170px', minWidth: 145, padding: '10px 12px', borderRadius: 8, border: `1px solid ${border}`, background: card, color: text, fontSize: 13, cursor: 'pointer' }}
+            >
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="most-viewed">Most viewed</option>
+              <option value="title">Title A–Z</option>
+            </select>
+            {(articleSearch || articleStatusFilter !== 'all' || articleCategoryFilter !== 'all' || articleSort !== 'newest') && <button onClick={() => { setArticleSearch(''); setArticleStatusFilter('all'); setArticleCategoryFilter('all'); setArticleSort('newest'); setSelectedPosts([]); }} style={{ border: `1px solid ${border}`, borderRadius: 8, background: 'transparent', color: muted, padding: '8px 12px', cursor: 'pointer', fontSize: 12 }}>Clear filters</button>}
           </div>
 
           {!isWriter && visibleManagePosts.length > 0 && (
@@ -1362,6 +1396,18 @@ export default function AdminPanel() {
                   </button>
                   <button onClick={() => handleBulkToggle('featured', false)} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, border: `1px solid ${muted}`, color: muted, background: 'none', cursor: 'pointer' }}>
                     ☆ Unfeature
+                  </button>
+                  <button onClick={() => handleBulkToggle('breaking', true)} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, border: `1px solid ${G.red}`, color: G.red, background: 'none', cursor: 'pointer' }}>
+                    🔴 Mark breaking
+                  </button>
+                  <button onClick={() => handleBulkToggle('breaking', false)} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, border: `1px solid ${muted}`, color: muted, background: 'none', cursor: 'pointer' }}>
+                    Remove breaking
+                  </button>
+                  <button onClick={() => handleBulkToggle('hot', true)} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, border: `1px solid ${G.gold}`, color: G.gold, background: 'none', cursor: 'pointer' }}>
+                    🔥 Mark hot
+                  </button>
+                  <button onClick={() => handleBulkToggle('hot', false)} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, border: `1px solid ${muted}`, color: muted, background: 'none', cursor: 'pointer' }}>
+                    Remove hot
                   </button>
                   <button onClick={handleBulkDelete} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 6, border: `1px solid ${G.red}`, color: G.red, background: 'none', cursor: 'pointer' }}>
                     🗑 Delete Selected
