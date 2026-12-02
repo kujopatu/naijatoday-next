@@ -90,6 +90,7 @@ export default function AdminPanel() {
   const { darkMode, card, border, text, muted } = useTheme();
 
   const [activeSection, setActiveSection] = useState(isAdmin ? 'overview' : isModerator ? 'forum' : isEditor ? 'editorial-workflow' : 'new');
+  const [adminNavCollapsed, setAdminNavCollapsed] = useState(false);
   const visibleMenuGroups = isAdmin ? ADMIN_MENU_GROUPS : isModerator
     ? ADMIN_MENU_GROUPS.filter((group) => group.label === 'Community & Users').map((group) => ({ ...group, items: group.items.filter(([key]) => key === 'forum' || key === 'reports') }))
     : ADMIN_MENU_GROUPS.filter((group) => group.label === 'Articles & Publishing').map((group) => ({
@@ -664,7 +665,7 @@ export default function AdminPanel() {
 
       {isAdmin && <AdminDiagnostic userEmail={userEmail} />}
 
-      <div className="admin-hybrid-layout">
+      <div className="admin-hybrid-layout" style={{ gridTemplateColumns: adminNavCollapsed ? "76px minmax(0, 1fr)" : "minmax(220px, 260px) minmax(0, 1fr)" }}>
         <AdminNavigation
           groups={visibleMenuGroups}
           activeSection={activeSection}
@@ -675,6 +676,8 @@ export default function AdminPanel() {
           text={text}
           muted={muted}
           isAdmin={isAdmin}
+          collapsed={adminNavCollapsed}
+          onCollapsedChange={setAdminNavCollapsed}
         />
         <main className="admin-hybrid-content" style={{ minWidth: 0 }}>
 
