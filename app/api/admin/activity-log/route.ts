@@ -38,8 +38,9 @@ export async function GET(request: NextRequest) {
       if (error) throw error;
       return NextResponse.json({ count: count ?? 0 });
     }
-    const [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult, scheduledListResult] = await Promise.all([
-      admin.from('admin_activity_log').select('id,action,detail,admin_email,created_at').order('created_at', { ascending: false }).limit(30),
+    const [activityResult, workflowEventsResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult, scheduledListResult] = await Promise.all([
+      admin.from('admin_activity_log').select('id,action,detail,admin_email,created_at').order('created_at', { ascending: false }).limit(100),
+      admin.from('article_workflow_events').select('id,post_id,actor_email,action,notes,created_at').order('created_at', { ascending: false }).limit(100),
       admin.from('posts').select('id', { count: 'exact', head: true }).eq('published', false),
       admin.from('story_submissions').select('id', { count: 'exact', head: true }).in('status', ['new', 'reviewing']),
       admin.from('forum_threads').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
@@ -54,9 +55,26 @@ export async function GET(request: NextRequest) {
       admin.from('facebook_publish_queue').select('id,content_type,content_id,status,attempts,created_at,last_attempt_at,published_at,last_error,facebook_post_id').order('created_at', { ascending: false }).limit(15),
       admin.from('posts').select('id,title,category,scheduled_at').eq('published', false).eq('workflow_status', 'scheduled').order('scheduled_at', { ascending: true }).limit(10),
     ]);
-    const results = [activityResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult, scheduledListResult];
+    const results = [activityResult, workflowEventsResult, draftResult, tipResult, forumResult, reportResult, facebookFailedResult, aiFailedResult, aiReviewResult, scheduledResult, facebookPendingResult, facebookProcessingResult, facebookPublishedResult, queueRecentResult, scheduledListResult];
     const failed = results.find((result) => result.error);
     if (failed?.error) throw failed.error;
+
+    const workflowPostIds = [...new Set((workflowEventsResult.data ?? []).map((event) => event.post_id).filter(Boolean))];
+    const workflowPostsResult = workflowPostIds.length
+      ? await admin.from('posts').select('id,title').in('id', workflowPostIds)
+      : { data: [], error: null };
+    if (workflowPostsResult.error) throw workflowPostsResult.error;
+    const workflowTitles = new Map((workflowPostsResult.data ?? []).map((post) => [post.id, post.title]));
+    const combinedActivity = [
+      ...(activityResult.data ?? []).map((entry) => ({ ...entry, id: `admin-${entry.id}` })),
+      ...(workflowEventsResult.data ?? []).map((event) => ({
+        id: `workflow-${event.id}`,
+        action: `Editorial workflow: ${event.action}`,
+        detail: [workflowTitles.get(event.post_id) || `Article #${event.post_id}`, event.notes].filter(Boolean).join(' — '),
+        admin_email: event.actor_email,
+        created_at: event.created_at,
+      })),
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 200);
 
     const articleIds = [...new Set((queueRecentResult.data ?? [])
       .filter((item) => item.content_type === 'article')
@@ -68,7 +86,7 @@ export async function GET(request: NextRequest) {
     const articleTitles = new Map((articleResult.data ?? []).map((post) => [post.id, post.title]));
 
     return NextResponse.json({
-      entries: activityResult.data ?? [],
+      entries: combinedActivity,
       scheduledItems: scheduledListResult.data ?? [],
       publishingRecent: (queueRecentResult.data ?? []).map((item) => ({
         ...item,
