@@ -38,12 +38,31 @@ export async function GET(request: NextRequest) {
       if (error) throw error;
       return NextResponse.json({ count: count ?? 0 });
     }
-    const { data, error } = await admin.from('admin_activity_log')
-      .select('id,action,detail,admin_email,created_at')
-      .order('created_at', { ascending: false })
-      .limit(500);
-    if (error) throw error;
-    return NextResponse.json({ entries: data ?? [] });
+    const [activityResult, draftResult, tipResult, forumResult, reportResult, facebookResult, aiFailedResult, aiReviewResult] = await Promise.all([
+      admin.from('admin_activity_log').select('id,action,detail,admin_email,created_at').order('created_at', { ascending: false }).limit(30),
+      admin.from('posts').select('id', { count: 'exact', head: true }).eq('published', false),
+      admin.from('story_submissions').select('id', { count: 'exact', head: true }).in('status', ['new', 'reviewing']),
+      admin.from('forum_threads').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      admin.from('forum_reports').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      admin.from('facebook_publish_queue').select('id', { count: 'exact', head: true }).eq('status', 'failed'),
+      admin.from('ai_newsroom_items').select('id', { count: 'exact', head: true }).eq('status', 'generation_failed'),
+      admin.from('ai_newsroom_items').select('id', { count: 'exact', head: true }).eq('status', 'generated'),
+    ]);
+    const results = [activityResult, draftResult, tipResult, forumResult, reportResult, facebookResult, aiFailedResult, aiReviewResult];
+    const failed = results.find((result) => result.error);
+    if (failed?.error) throw failed.error;
+    return NextResponse.json({
+      entries: activityResult.data ?? [],
+      stats: {
+        draftArticles: draftResult.count ?? 0,
+        readerTips: tipResult.count ?? 0,
+        forumQueue: forumResult.count ?? 0,
+        reports: reportResult.count ?? 0,
+        facebookFailed: facebookResult.count ?? 0,
+        aiFailed: aiFailedResult.count ?? 0,
+        aiReview: aiReviewResult.count ?? 0,
+      },
+    });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unable to load activity records.' }, { status: 500 });
   }
