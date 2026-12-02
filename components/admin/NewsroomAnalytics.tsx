@@ -115,7 +115,7 @@ export default function NewsroomAnalytics() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div>
           <div style={{ color: text, fontSize: 17, fontWeight: 800 }}>📊 Newsroom Analytics</div>
-          <div style={{ color: muted, fontSize: 12, marginTop: 4 }}>Article performance using the view and engagement counters stored on your posts.</div>
+          <div style={{ color: muted, fontSize: 12, marginTop: 4 }}>Published-article cohort by publication date. Views and upvotes are lifetime counters, not activity recorded only during the selected period.</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <select value={range} onChange={(event) => setRange(event.target.value as Range)} style={{ background: card, color: text, border: `1px solid ${border}`, borderRadius: 8, padding: '9px 11px' }}>
@@ -180,7 +180,7 @@ export default function NewsroomAnalytics() {
       </div>
 
       <div style={{ color: muted, fontSize: 10, marginTop: 12 }}>
-        {loading ? 'Updating metrics…' : `Last refreshed: ${updatedAt}. Date filters group articles by publication date; view totals are the current stored counters, not views recorded only within that date range.`}
+        {loading ? 'Updating metrics…' : `Last refreshed: ${updatedAt}. Date filters select articles by publication date; view and upvote totals are lifetime counters for those articles, not period-specific events.`}
       </div>
     </div>
   );
