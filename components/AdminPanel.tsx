@@ -188,9 +188,17 @@ export default function AdminPanel() {
       if (raw) {
         const saved = JSON.parse(raw) as { form?: ArticleForm; editId?: string | null; savedAt?: string };
         if (saved.form && typeof saved.form.title === 'string' && typeof saved.form.content === 'string') {
+          const recoveredForm = {
+            ...emptyForm,
+            ...saved.form,
+            pollOptions: Array.isArray(saved.form.pollOptions) ? saved.form.pollOptions : ['', ''],
+          };
+          const recoveredEditId = typeof saved.editId === 'string' ? saved.editId : null;
+          setForm(recoveredForm);
+          setEditId(recoveredEditId);
           setDraftRecovery({
-            form: { ...emptyForm, ...saved.form, pollOptions: Array.isArray(saved.form.pollOptions) ? saved.form.pollOptions : ['', ''] },
-            editId: typeof saved.editId === 'string' ? saved.editId : null,
+            form: recoveredForm,
+            editId: recoveredEditId,
             savedAt: typeof saved.savedAt === 'string' ? saved.savedAt : '',
           });
         }
@@ -202,7 +210,7 @@ export default function AdminPanel() {
   }, [editorDraftStorageKey]);
 
   useEffect(() => {
-    if (!editorDraftReady || !editorDraftStorageKey || draftRecovery) return;
+    if (!editorDraftReady || !editorDraftStorageKey) return;
     try {
       const isUntouched = !editId && JSON.stringify(form) === JSON.stringify(emptyForm);
       if (isUntouched) {
@@ -217,7 +225,7 @@ export default function AdminPanel() {
     } catch {
       // The editor remains usable if browser storage is unavailable or full.
     }
-  }, [form, editId, editorDraftReady, draftRecovery, editorDraftStorageKey]);
+  }, [form, editId, editorDraftReady, editorDraftStorageKey]);
 
   // Moderators
   const [moderators, setModerators] = useState<string[]>([]);
@@ -1015,16 +1023,13 @@ export default function AdminPanel() {
           </div>
 
           {draftRecovery && (
-            <div role="status" style={{ border: `1px solid ${G.gold}88`, background: darkMode ? '#332a16' : '#fff8e6', borderRadius: 10, padding: 14, marginBottom: 18 }}>
-              <div style={{ color: text, fontSize: 13, fontWeight: 800 }}>🛟 An unfinished article was found</div>
+            <div role="status" style={{ border: `1px solid ${G.green}66`, background: darkMode ? '#172b25' : '#effaf4', borderRadius: 10, padding: 12, marginBottom: 18 }}>
+              <div style={{ color: text, fontSize: 13, fontWeight: 800 }}>🛟 Your unfinished article has been restored automatically</div>
               <div style={{ color: muted, fontSize: 12, lineHeight: 1.5, marginTop: 5 }}>
-                {draftRecovery.form.title.trim() ? `“${draftRecovery.form.title.trim()}”` : 'Untitled article'}{draftRecovery.savedAt ? ` · Saved locally ${new Date(draftRecovery.savedAt).toLocaleString('en-NG')}` : ''}
+                {draftRecovery.form.title.trim() ? `“${draftRecovery.form.title.trim()}”` : 'Untitled article'}{draftRecovery.savedAt ? ` · Last saved ${new Date(draftRecovery.savedAt).toLocaleString('en-NG')}` : ''}
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 11 }}>
-                <button type="button" onClick={() => { setForm(draftRecovery.form); setEditId(draftRecovery.editId); setDraftRecovery(null); }} style={{ background: G.green, color: '#fff', border: 'none', borderRadius: 7, padding: '8px 12px', fontSize: 12, fontWeight: 750, cursor: 'pointer' }}>Restore article</button>
-                <button type="button" onClick={() => { if (editorDraftStorageKey) { try { window.localStorage.removeItem(editorDraftStorageKey); } catch {} } setDraftRecovery(null); }} style={{ background: 'transparent', color: text, border: `1px solid ${border}`, borderRadius: 7, padding: '8px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Discard saved copy</button>
-              </div>
-              <div style={{ color: muted, fontSize: 10, marginTop: 8 }}>This copy is stored only in this browser and is not published automatically.</div>
+              <div style={{ color: muted, fontSize: 10, marginTop: 6 }}>Your article is back in the editor and remains unpublished until you choose to save or publish it.</div>
+              <button type="button" onClick={() => { if (editorDraftStorageKey) { try { window.localStorage.removeItem(editorDraftStorageKey); } catch {} } setDraftRecovery(null); }} style={{ marginTop: 9, background: 'transparent', color: text, border: `1px solid ${border}`, borderRadius: 7, padding: '7px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>Stop keeping this recovery copy</button>
             </div>
           )}
 
