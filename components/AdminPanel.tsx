@@ -76,13 +76,13 @@ const ADMIN_MENU_GROUPS: { label: string; items: [string, string][] }[] = [
   { label: 'Community & Users', items: [['forum', '💬 Forum Manager'], ['reports', '🚩 Reports'], ['moderators', '🛡️ Moderators'], ['users', '👥 User Management'], ['team', '🧑‍💻 Editorial Team'], ['authors', '✍️ Author Profiles']] },
   { label: 'Content & Engagement', items: [['trends', '🔥 Trend Manager'], ['social', '🔗 Social Links'], ['polls', '🗳️ Poll Analytics'], ['products', '🛍️ Products / Resources']] },
   { label: 'Services & Updates', items: [['jobs', '💼 Jobs & Scholarships'], ['fuel', '⛽ Fuel Prices'], ['dataplans', '📱 Data Plans'], ['fixtures', '⚽ Fixtures & Scores']] },
-  { label: 'Website Tools', items: [['sitemap', '🗺️ Sitemap'], ['tools', '🛠️ Admin Tools']] },
+  { label: 'Website Tools', items: [['activity-centre', '🔔 Activity Centre'], ['sitemap', '🗺️ Sitemap'], ['tools', '🛠️ Admin Tools']] },
 ];
 
 // Tabs with a real implementation below. Everything else in TABS renders
 // a plain "coming soon" placeholder — kept visible so the panel's shape
 // matches the original, but honest about what's actually built.
-const BUILT_TABS = new Set(['overview', 'new', 'manage', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
+const BUILT_TABS = new Set(['overview', 'activity-centre', 'new', 'manage', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
 
 export default function AdminPanel() {
   const { userEmail, isAdmin, isEditor, isWriter, isModerator, canModerate } = useAuth();
@@ -98,6 +98,12 @@ export default function AdminPanel() {
         items: group.items.filter(([key]) => key === 'new' || key === 'manage' || (isEditor && (key === 'story-tips' || key === 'editorial-workflow' || key === 'assignments')) || (isWriter && key === 'assignments')),
       }));
   const [pendingCount, setPendingCount] = useState(0);
+  type ActivityEntry = { id: number; action: string; detail: string | null; admin_email: string | null; created_at: string };
+  type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number };
+  const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
+  const [activityStats, setActivityStats] = useState<ActivityStats>({ draftArticles: 0, readerTips: 0, forumQueue: 0, reports: 0, facebookFailed: 0, aiFailed: 0, aiReview: 0 });
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState('');
   // Count of forum threads waiting for approval (shown on the Queue tab).
   useEffect(() => {
     // The pending queue count is only needed while the Forum section is open.
@@ -193,6 +199,34 @@ export default function AdminPanel() {
     }
     if (isAdmin && activeSection === 'overview') loadSubscriberCount();
     if (activeSection === 'moderators') loadModerators();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, isAdmin]);
+
+  const loadActivityCentre = async () => {
+    setActivityLoading(true);
+    setActivityError('');
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error('Your admin session has expired. Please sign in again.');
+      const response = await fetch('/api/admin/activity-log', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store',
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to load admin activity.');
+      setActivityEntries(Array.isArray(result.entries) ? result.entries : []);
+      if (result.stats) setActivityStats(result.stats as ActivityStats);
+    } catch (error) {
+      setActivityError(error instanceof Error ? error.message : 'Unable to load admin activity.');
+    } finally {
+      setActivityLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin && activeSection === 'activity-centre') loadActivityCentre();
+    // Load on entry and on manual refresh only; no background polling.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection, isAdmin]);
 
@@ -678,6 +712,13 @@ export default function AdminPanel() {
           isAdmin={isAdmin}
           collapsed={adminNavCollapsed}
           onCollapsedChange={setAdminNavCollapsed}
+          badgeCounts={{
+            manage: activityStats.draftArticles,
+            'story-tips': activityStats.readerTips,
+            forum: activityStats.forumQueue,
+            reports: activityStats.reports,
+            'ai-newsroom': activityStats.aiReview + activityStats.aiFailed,
+          }}
         />
         <main className="admin-hybrid-content" style={{ minWidth: 0 }}>
 
@@ -688,6 +729,62 @@ export default function AdminPanel() {
           <div style={{ fontSize: 16, fontWeight: 700, color: text, marginBottom: 6 }}>This tab is coming in a future update</div>
           <div style={{ fontSize: 13 }}>The core publishing workflow (Analytics, Write, Manage, Moderators, Reports) is live — the rest is on the way.</div>
         </div>
+      )}
+
+      {isAdmin && activeSection === 'activity-centre' && (
+        <section style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+            <div>
+              <div style={{ fontSize: 19, fontWeight: 800, color: text }}>🔔 Admin Activity Centre</div>
+              <div style={{ color: muted, fontSize: 12, marginTop: 3 }}>Review queues, publishing alerts and recent administrator activity</div>
+            </div>
+            <button type="button" onClick={loadActivityCentre} disabled={activityLoading} style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '9px 13px', background: darkMode ? '#182334' : '#f2f5f8', color: text, cursor: activityLoading ? 'wait' : 'pointer', fontWeight: 700 }}>
+              {activityLoading ? 'Refreshing…' : '↻ Refresh'}
+            </button>
+          </div>
+          {activityError && <div role="alert" style={{ padding: 12, marginBottom: 14, borderRadius: 8, background: darkMode ? '#3b1d22' : '#fff0ef', color: darkMode ? '#ffb4ae' : '#a3261c', fontSize: 13 }}>{activityError}</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10, marginBottom: 20 }}>
+            {([
+              ['Unpublished articles', activityStats.draftArticles, 'manage'],
+              ['Reader tips to review', activityStats.readerTips, 'story-tips'],
+              ['Forum approvals', activityStats.forumQueue, 'forum'],
+              ['Open reports', activityStats.reports, 'reports'],
+              ['AI drafts to review', activityStats.aiReview, 'ai-newsroom'],
+              ['AI generation failures', activityStats.aiFailed, 'ai-newsroom'],
+            ] as [string, number, string][]).map(([label, count, destination]) => (
+              <button key={label} type="button" onClick={() => setActiveSection(destination)} style={{ textAlign: 'left', padding: 13, border: `1px solid ${border}`, borderRadius: 9, background: darkMode ? '#111827' : '#f7f9fc', color: text, cursor: 'pointer' }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: count > 0 ? (label.includes('failures') ? '#d04438' : G.green) : muted }}>{count}</div>
+                <div style={{ fontSize: 11, color: muted, marginTop: 3 }}>{label}</div>
+              </button>
+            ))}
+          </div>
+          <div style={{ marginBottom: 18 }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: text, marginBottom: 9 }}>System alerts</div>
+            {activityStats.aiFailed > 0 || activityStats.facebookFailed > 0 ? (
+              <div style={{ display: 'grid', gap: 8 }}>
+                {activityStats.aiFailed > 0 && <button type="button" onClick={() => setActiveSection('ai-newsroom')} style={{ textAlign: 'left', padding: 12, borderRadius: 8, border: `1px solid ${darkMode ? '#7f3434' : '#f0c2bd'}`, background: darkMode ? '#321f24' : '#fff5f3', color: text, cursor: 'pointer' }}>⚠️ <strong>{activityStats.aiFailed} AI generation failures</strong><span style={{ display: 'block', color: muted, fontSize: 12, marginTop: 3 }}>Open AI Newsroom to inspect failed items and their recorded error messages.</span></button>}
+                {activityStats.facebookFailed > 0 && <button type="button" onClick={() => setActiveSection('tools')} style={{ textAlign: 'left', padding: 12, borderRadius: 8, border: `1px solid ${darkMode ? '#7f3434' : '#f0c2bd'}`, background: darkMode ? '#321f24' : '#fff5f3', color: text, cursor: 'pointer' }}>⚠️ <strong>{activityStats.facebookFailed} Facebook publishing failures</strong><span style={{ display: 'block', color: muted, fontSize: 12, marginTop: 3 }}>Open Admin Tools and review the Facebook publishing queue.</span></button>}
+              </div>
+            ) : <div style={{ padding: 12, borderRadius: 8, background: darkMode ? '#142b22' : '#edf7f0', color: darkMode ? '#a8e0bd' : '#216b3e', fontSize: 13 }}>✓ No failed Facebook publishing or AI generation jobs are currently recorded.</div>}
+          </div>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: text, marginBottom: 9 }}>Recent admin activity</div>
+            {activityLoading && activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>Loading activity…</div> : activityEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>No activity has been recorded yet.</div> : (
+              <div style={{ display: 'grid', gap: 0 }}>
+                {activityEntries.slice(0, 30).map((entry) => (
+                  <div key={entry.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, padding: '10px 2px', borderBottom: `1px solid ${border}` }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ color: text, fontSize: 12, fontWeight: 750 }}>{entry.action.replace(/_/g, ' ')}</div>
+                      {entry.detail && <div style={{ color: muted, fontSize: 12, marginTop: 2, overflowWrap: 'anywhere' }}>{entry.detail}</div>}
+                      {entry.admin_email && <div style={{ color: muted, fontSize: 10, marginTop: 3 }}>{entry.admin_email}</div>}
+                    </div>
+                    <time dateTime={entry.created_at} style={{ color: muted, fontSize: 10, whiteSpace: 'nowrap' }}>{new Date(entry.created_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
       {isAdmin && activeSection === 'overview' && (
