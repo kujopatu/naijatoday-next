@@ -17,7 +17,7 @@ type EventRow = { id: string; post_id: string; actor_email: string | null; actio
 const dateValue = (value: string | null | undefined) => value ? new Date(value).getTime() : 0;
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not set';
 
-export default function EditorialOperationsSuite({ posts }: { posts: Article[] }) {
+export default function EditorialOperationsSuite({ posts, showHistory = true }: { posts: Article[]; showHistory?: boolean }) {
   const { card, border, text, muted } = useTheme();
   const [events, setEvents] = useState<EventRow[]>([]);
   const [eventsError, setEventsError] = useState('');
@@ -32,7 +32,7 @@ export default function EditorialOperationsSuite({ posts }: { posts: Article[] }
     else { setEvents(data || []); setEventsError(''); }
     setEventsLoading(false);
   }, []);
-  useEffect(() => { void loadEvents(); }, [loadEvents]);
+  useEffect(() => { if (showHistory) void loadEvents(); }, [loadEvents, showHistory]);
 
   const openArticles = posts.filter(p => p.published !== true);
   const now = Date.now();
@@ -82,11 +82,11 @@ export default function EditorialOperationsSuite({ posts }: { posts: Article[] }
       {alerts.length===0?<p style={{color:muted,fontSize:12}}>No overdue deadlines or pending review alerts at this time.</p>:alerts.map((a,i)=><div key={a.title+a.detail+i} style={{borderLeft:'3px solid '+a.tone,padding:'8px 10px',margin:'7px 0',background:a.tone+'0d'}}><b style={{fontSize:11,color:a.tone}}>{a.title}</b><div style={{fontSize:11,color:text,marginTop:3}}>{a.detail}</div><div style={{fontSize:10,color:muted,marginTop:2}}>{dateLabel(a.date)}</div></div>)}
     </section>
 
-    <section style={panel}>
+    {showHistory && <section style={panel}>
       <div style={{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',flexWrap:'wrap',marginBottom:8}}><h3 style={{margin:0,color:text,fontSize:15}}>📜 Editorial activity & accountability</h3><button onClick={()=>void loadEvents()} style={button}>↻ Refresh history</button></div>
       <p style={{margin:'0 0 10px',color:muted,fontSize:11}}>Latest recorded assignment, submission, review and workflow actions.</p>
       {eventsError&&<p role="alert" style={{color:'#dc2626',fontSize:11}}>{eventsError}</p>}
       {eventsLoading?<p style={{color:muted,fontSize:12}}>Loading workflow history…</p>:events.length===0?<p style={{color:muted,fontSize:12}}>No workflow events have been recorded yet.</p>:<div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',minWidth:620,fontSize:11}}><thead><tr>{['Date','Article','Action','By','Notes'].map(x=><th key={x} style={th}>{x}</th>)}</tr></thead><tbody>{events.map(ev=><tr key={ev.id} style={{color:text}}><td style={{padding:8,borderBottom:'1px solid '+border,whiteSpace:'nowrap'}}>{dateLabel(ev.created_at)}</td><td style={{padding:8,borderBottom:'1px solid '+border}}>{posts.find(p=>p.id===ev.post_id)?.title||'Article record'}</td><td style={{padding:8,borderBottom:'1px solid '+border}}>{ev.action.replace(/_/g,' ')}</td><td style={{padding:8,borderBottom:'1px solid '+border}}>{ev.actor_email||'System / unknown'}</td><td style={{padding:8,borderBottom:'1px solid '+border}}>{ev.notes||'—'}</td></tr>)}</tbody></table></div>}
-    </section>
+    </section>}
   </div>;
 }
