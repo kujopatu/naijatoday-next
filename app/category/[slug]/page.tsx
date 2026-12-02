@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { CATEGORIES } from '@/lib/theme';
 import { categorySlug } from '@/lib/posts';
 import { SITE_URL } from '@/lib/site';
+import { getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
@@ -78,14 +79,11 @@ export default async function CategoryPage({ params }: Props) {
   const allPosts = posts ?? [];
   if (!postsError && allPosts.length === 0) notFound();
 
-  const { count: memberCount } = await supabase
-    .from('profiles')
-    .select('id', { count: 'exact', head: true })
-    .eq('role', 'user');
+  const headerStats = await getSiteHeaderStats().catch(() => ({ articleCount: allPosts.length, memberCount: null }));
 
   return (
     <>
-      <SiteHeader articleCount={allPosts.length} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount ?? allPosts.length} memberCount={headerStats.memberCount ?? null} />
       <BreakingNewsBar />
       <CategoryPills />
       <div className="home-grid" style={{ maxWidth: 1200, margin: '0 auto', padding: '20px 16px' }}>
