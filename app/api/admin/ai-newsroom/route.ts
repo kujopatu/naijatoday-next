@@ -322,16 +322,22 @@ export async function POST(request: NextRequest) {
       if (item.post_id || ['draft_saved', 'scheduled', 'published'].includes(item.status)) {
         return NextResponse.json({ error: 'This story has already moved into the article workflow.' }, { status: 409 });
       }
+      if (['queued', 'generating'].includes(item.status)) {
+        return NextResponse.json({ error: 'Article generation is already queued or running for this story.' }, { status: 409 });
+      }
 
       const now = new Date().toISOString();
-      const { error: queueError } = await db.from('ai_newsroom_items').update({
+      const { data: claimedItem, error: queueError } = await db.from('ai_newsroom_items').update({
         status: 'queued',
         generation_error: null,
         generation_retry_count: 0,
         generation_started_at: now,
         updated_at: now,
-      }).eq('id', itemId);
+      }).eq('id', itemId).eq('status', item.status).select('id').maybeSingle();
       if (queueError) throw queueError;
+      if (!claimedItem) {
+        return NextResponse.json({ error: 'This story was just queued by another request. Refresh the newsroom.' }, { status: 409 });
+      }
 
       try {
         const functionUrl = new URL('/.netlify/functions/generate-ai-article-background', request.nextUrl.origin);
