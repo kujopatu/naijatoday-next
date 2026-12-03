@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { getSiteHeaderStats } from '@/lib/siteData';
+import { getPublishedCategoryNames, getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
@@ -20,9 +20,10 @@ export const revalidate = 60;
 const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
 export default async function HomePage() {
-  const [{ data: posts }, headerStats] = await Promise.all([
+  const [{ data: posts }, headerStats, categoryNames] = await Promise.all([
     supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).order('created_at', { ascending: false }).limit(200),
     getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
+    getPublishedCategoryNames().catch(() => []),
   ]);
 
   const allPosts = posts ?? [];
@@ -42,7 +43,7 @@ export default async function HomePage() {
       />
       <SiteHeader articleCount={headerStats.articleCount ?? allPosts.length} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
-      <CategoryPills />
+      <CategoryPills categoryNames={categoryNames} />
       <div className="home-grid" style={{ maxWidth: 1240, margin: '0 auto', padding: '18px 18px 28px' }}>
         <main style={{ minWidth: 0 }}>
           <FeaturedCarousel posts={featuredList} />
