@@ -20,15 +20,27 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     posts = data ?? [];
   } catch { /* fall back to static pages only */ }
 
-  // List only categories that currently contain published articles.
-  // The legacy "Nigeria" category is represented by the site's "National" page.
-  const activeCategories = [...new Set(posts.map((post) =>
-    categorySlug(post.category?.toLowerCase() === 'nigeria' ? 'National' : post.category)
-  ))];
+  // Keep category URLs limited to categories with published stories and use
+  // the newest article modification date instead of refreshing every URL hourly.
+  const categoryDates = new Map<string, string>();
+  for (const post of posts) {
+    const slug = categorySlug(post.category?.toLowerCase() === 'nigeria' ? 'National' : post.category);
+    const modified = post.updated_at || post.published_at || post.created_at;
+    const current = categoryDates.get(slug);
+    if (!current || new Date(modified).getTime() > new Date(current).getTime()) {
+      categoryDates.set(slug, modified);
+    }
+  }
 
   return [
-    ...STATIC.map(([path, changeFrequency, priority]) => ({ url: `${SITE_URL}${path}`, lastModified: new Date(), changeFrequency, priority })),
-    ...activeCategories.map((slug) => ({ url: `${SITE_URL}/category/${slug}`, lastModified: new Date(), changeFrequency: 'daily' as Freq, priority: 0.7 })),
+    // Static pages are not marked as newly modified on every sitemap refresh.
+    ...STATIC.map(([path, changeFrequency, priority]) => ({ url: `${SITE_URL}${path}`, changeFrequency, priority })),
+    ...[...categoryDates.entries()].map(([slug, lastModified]) => ({
+      url: `${SITE_URL}/category/${slug}`,
+      lastModified,
+      changeFrequency: 'daily' as Freq,
+      priority: 0.7,
+    })),
     ...posts.map((p) => ({
       url: `${SITE_URL}${postPath(p)}`,
       lastModified: p.updated_at || p.published_at || p.created_at,
