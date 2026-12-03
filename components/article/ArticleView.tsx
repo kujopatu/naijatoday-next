@@ -31,7 +31,7 @@ function goBack(router: ReturnType<typeof useRouter>) {
   router.push('/');
 }
 
-export default function ArticleView({ post, html, related, authorProfile }: { post: Post; html: string; related: Post[]; authorProfile: { bio?: string | null; avatar_url?: string | null; role_title?: string | null } | null }) {
+export default function ArticleView({ post, html, related, navigation, authorProfile }: { post: Post; html: string; related: Post[]; navigation: { newer: Post | null; older: Post | null }; authorProfile: { bio?: string | null; avatar_url?: string | null; role_title?: string | null } | null }) {
   const { card, border, text, muted } = useTheme();
   const { loggedIn, userEmail } = useAuth();
   const { showToast } = useToast();
@@ -95,7 +95,7 @@ export default function ArticleView({ post, html, related, authorProfile }: { po
 
         {hero ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="article-hero-image" src={hero} alt={post.title} style={{ width: '100%', borderRadius: 12, marginBottom: 20 }} />
+          <img className="article-hero-image" src={hero} alt={post.title} fetchPriority="high" decoding="async" style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 12, marginBottom: 20 }} />
         ) : isEmoji ? (
           <div style={{ fontSize: 80, textAlign: 'center', padding: 30, background: card, border: `1px solid ${border}`, borderRadius: 12, marginBottom: 20 }}>{post.image}</div>
         ) : null}
@@ -131,7 +131,7 @@ export default function ArticleView({ post, html, related, authorProfile }: { po
                   <Link key={r.id} href={postPath(r)} style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, overflow: 'hidden', textDecoration: 'none', color: text }}>
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={img} alt="" style={{ width: '100%', height: 110, objectFit: 'cover' }} />
+                      <img src={img} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: 110, objectFit: 'cover' }} />
                     ) : (
                       <div style={{ height: 110, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40 }}>{r.image || '📰'}</div>
                     )}
@@ -144,10 +144,27 @@ export default function ArticleView({ post, html, related, authorProfile }: { po
         )}
   
 
+        {(navigation.newer || navigation.older) && (
+          <nav aria-label="More article navigation" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, margin: '28px 0' }}>
+            {navigation.newer ? (
+              <Link href={postPath(navigation.newer)} rel="prev" style={{ minWidth: 0, padding: 14, border: `1px solid ${border}`, borderRadius: 10, color: text, textDecoration: 'none', background: card }}>
+                <span style={{ display: 'block', color: muted, fontSize: 11, marginBottom: 5 }}>← NEWER STORY</span>
+                <span style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.4 }}>{navigation.newer.title}</span>
+              </Link>
+            ) : <div />}
+            {navigation.older ? (
+              <Link href={postPath(navigation.older)} rel="next" style={{ minWidth: 0, padding: 14, border: `1px solid ${border}`, borderRadius: 10, color: text, textDecoration: 'none', background: card, textAlign: 'right' }}>
+                <span style={{ display: 'block', color: muted, fontSize: 11, marginBottom: 5 }}>OLDER STORY →</span>
+                <span style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.4 }}>{navigation.older.title}</span>
+              </Link>
+            ) : <div />}
+          </nav>
+        )}
+
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', background: card, border: `1px solid ${border}`, borderRadius: 14, padding: 18, margin: '24px 0' }}>
           {authorProfile?.avatar_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={authorProfile.avatar_url} alt={post.author || 'NaijaToday'} style={{ width: 60, height: 60, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+            <img src={authorProfile.avatar_url} alt={post.author || 'NaijaToday'} loading="lazy" decoding="async" style={{ width: 60, height: 60, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
           ) : (
             <div aria-hidden="true" style={{ width: 60, height: 60, borderRadius: '50%', background: G.green, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 22, flexShrink: 0 }}>
               {(post.author || 'N')[0].toUpperCase()}
@@ -175,7 +192,7 @@ export default function ArticleView({ post, html, related, authorProfile }: { po
         .article-title { overflow-wrap: anywhere; letter-spacing: -0.35px; }
         @media (max-width: 680px) { article { padding-top: 16px !important; } }
         .article-hero-image { display: block; max-height: 520px; object-fit: cover; object-position: center; }
-        .article-body { max-width: 720px; font-size: 18px; line-height: 1.85; overflow-wrap: anywhere; }
+        .article-body { max-width: 720px; font-size: 18px; line-height: 1.85; overflow-wrap: anywhere; }\n        .article-body :is(h2, h3, h4) { scroll-margin-top: 88px; }\n        .article-body :is(a, button):focus-visible, article a:focus-visible, article button:focus-visible { outline: 3px solid ${G.green}; outline-offset: 3px; border-radius: 4px; }
         @media (max-width: 680px) {
           .article-title { font-size: 26px !important; line-height: 1.22 !important; }
           .article-hero-image { max-height: 340px; }
