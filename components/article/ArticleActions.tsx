@@ -82,16 +82,16 @@ export default function ArticleActions({ post }: { post: Post }) {
 
   return (
     <div className="article-actions" aria-label="Article actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', margin: '20px 0', padding: '12px 0', borderTop: `1px solid ${border}`, borderBottom: `1px solid ${border}` }}>
-      <button style={btn(voted)} onClick={toggleVote}>👍 {upvotes}</button>
-      <button style={btn(saved)} onClick={() => toggleSaved(post)}>
+      <button type="button" aria-label={voted ? `Remove your vote; ${upvotes} votes` : `Vote for this article; ${upvotes} votes`} style={btn(voted)} onClick={toggleVote}>👍 {upvotes}</button>
+      <button type="button" aria-pressed={saved} aria-label={saved ? 'Remove article from saved stories' : 'Save article for later'} style={btn(saved)} onClick={() => toggleSaved(post)}>
         {saved ? '🔖 Saved' : '🔖 Save'}
       </button>
-      <button style={btn(false)} onClick={shareArticle}>↗ Share</button>
+      <button type="button" aria-label="Share article" style={btn(false)} onClick={shareArticle}>↗ Share</button>
       <span style={{ fontSize: 12, color: muted, marginLeft: 6 }}>Or share via:</span>
-      <button style={btn(false)} onClick={() => open(`https://wa.me/?text=${enc(post.title + ' ' + url())}`)}>WhatsApp</button>
-      <button style={btn(false)} onClick={() => open(`https://www.facebook.com/sharer/sharer.php?u=${enc(url())}`)}>Facebook</button>
-      <button style={btn(false)} onClick={() => open(`https://twitter.com/intent/tweet?text=${enc(post.title)}&url=${enc(url())}`)}>X</button>
-      <button style={btn(false)} onClick={async () => { try { await navigator.clipboard.writeText(url()); showToast('Link copied'); } catch { showToast('Could not copy link'); } }}>🔗 Copy</button>
+      <button type="button" aria-label="Share article on WhatsApp" style={btn(false)} onClick={() => open(`https://wa.me/?text=${enc(post.title + ' ' + url())}`)}>WhatsApp</button>
+      <button type="button" aria-label="Share article on Facebook" style={btn(false)} onClick={() => open(`https://www.facebook.com/sharer/sharer.php?u=${enc(url())}`)}>Facebook</button>
+      <button type="button" aria-label="Share article on X" style={btn(false)} onClick={() => open(`https://twitter.com/intent/tweet?text=${enc(post.title)}&url=${enc(url())}`)}>X</button>
+      <button type="button" aria-label="Copy article link" style={btn(false)} onClick={async () => { try { await navigator.clipboard.writeText(url()); showToast('Link copied'); } catch { showToast('Could not copy link'); } }}>🔗 Copy</button>
     </div>
   );
 }
