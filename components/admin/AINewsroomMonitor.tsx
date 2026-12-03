@@ -36,6 +36,7 @@ export default function AINewsroomMonitor() {
   const [queueFilter, setQueueFilter] = useState('all');
   const [queueSearch, setQueueSearch] = useState('');
   const [focusItemId, setFocusItemId] = useState('');
+  const queueTopRef = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,7 +86,14 @@ export default function AINewsroomMonitor() {
       setActionMessage(typeof payload.feedsChecked === 'number'
         ? 'Collection finished: checked ' + payload.feedsChecked + ' feeds, discovered ' + payload.storiesAdded + ' new stories, generated ' + payload.drafted + ' drafts, with ' + payload.failed + ' errors.'
         : payload.message || 'News collection has started in the background. Refresh the monitor in a few moments to see the results.');
-      if (typeof payload.feedsChecked === 'number') await load();
+      if (typeof payload.feedsChecked === 'number') {
+        await load();
+        if (typeof payload.drafted === 'number' && payload.drafted > 0) {
+          window.requestAnimationFrame(() => {
+            queueTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start news collection.');
     } finally {
@@ -241,7 +249,7 @@ export default function AINewsroomMonitor() {
 
       <AINewsDistribution items={items.map((item) => ({ id: item.id, source_title: item.source_title, source_name: item.source_name, status: item.status, generated_title: item.generated_title, generated_excerpt: (item as Item & { generated_excerpt?: string | null }).generated_excerpt }))} />
 
-      <section style={{ ...panel, marginBottom: 14 }}>
+      <section ref={queueTopRef} style={{ ...panel, marginBottom: 14, scrollMarginTop: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
           <div style={{ color: text, fontSize: 14, fontWeight: 800 }}>📰 Draft queue management</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
