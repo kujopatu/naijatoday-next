@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { G } from '@/lib/theme';
 import { useAuth } from '../AuthProvider';
@@ -35,6 +35,7 @@ export default function AINewsroomMonitor() {
   const [actionMessage, setActionMessage] = useState('');
   const [queueFilter, setQueueFilter] = useState('all');
   const [queueSearch, setQueueSearch] = useState('');
+  const [focusItemId, setFocusItemId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -109,6 +110,7 @@ export default function AINewsroomMonitor() {
       if (!response.ok) throw new Error(payload.error || 'Draft retry failed.');
       setActionMessage('Draft generated successfully. Please review it in the AI Newsroom before saving it to Articles.');
       await load();
+      setFocusItemId(itemId);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Draft retry failed.');
     } finally {
@@ -138,6 +140,17 @@ export default function AINewsroomMonitor() {
   }, [load]);
 
   useEffect(() => { void load(); }, [load]);
+  // After a retry finishes and the refreshed queue is rendered, bring that
+  // exact story to the top of the viewport so the result is immediately visible.
+  useEffect(() => {
+    if (!focusItemId || !items.some((item) => item.id === focusItemId)) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('ai-newsroom-item-' + focusItemId)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setFocusItemId('');
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusItemId, items]);
 
   const stats = useMemo(() => [
     { label: 'Active feeds', value: sources.filter((source) => source.is_active).length, note: `of ${sources.length} configured` },
@@ -246,7 +259,7 @@ export default function AINewsroomMonitor() {
         </div>
         <div style={{ color: muted, fontSize: 10, marginBottom: 8 }}>Showing {visibleItems.length} of {items.length} recent newsroom stories. Use filters to focus on items needing attention.</div>
         {loading ? <div style={{ color: muted, fontSize: 12 }}>Loading queue…</div> : visibleItems.length === 0 ? <div style={{ color: muted, fontSize: 12 }}>No stories match this filter.</div> : visibleItems.slice(0, 20).map((item) => (
-          <div key={item.id} style={{ padding: '10px 0', borderTop: `1px solid ${border}` }}>
+          <div id={'ai-newsroom-item-' + item.id} key={item.id} style={{ padding: '10px 0', borderTop: `1px solid ${border}`, scrollMarginTop: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ color: text, fontSize: 12, fontWeight: 700, lineHeight: 1.45 }}>{item.generated_title || item.source_title}</div>
