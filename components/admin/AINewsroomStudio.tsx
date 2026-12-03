@@ -76,6 +76,17 @@ export default function AINewsroomStudio() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Bring the editorial review area into view whenever a draft is generated
+  // or an existing generated story is opened for review.
+  useEffect(() => {
+    if (!activeStory) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('ai-newsroom-editor-' + activeStory)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeStory]);
+
   const action = async (id: string, payload: Record<string, unknown>, success: string) => {
     setBusy(id);
     try { await api(payload, 'POST'); showToast(success); await load(); }
@@ -308,7 +319,7 @@ export default function AINewsroomStudio() {
         {story.generated_title && (articleFormat !== 'article' || (story.generated_content || '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length >= 600) ? <button style={{ ...button, background: G.green, color: '#fff', borderColor: G.green }} onClick={() => openDraft(story)}>Review generated article</button> : <button disabled={!providerConfigured || busy === story.id || (['queued', 'generating'].includes(story.status) && !(story.generation_started_at && Date.now() - new Date(story.generation_started_at).getTime() > 4 * 60 * 1000))} style={{ ...button, background: G.green, color: '#fff', borderColor: G.green, opacity: !providerConfigured ? .5 : 1 }} onClick={() => void generate(story)}>{busy === story.id ? 'Generating…' : ['queued', 'generating'].includes(story.status) ? '↻ Retry stuck generation' : articleFormat === 'article' ? '✨ Generate full article' : story.status === 'generation_failed' ? '↻ Retry news brief' : '✨ Generate article with Gemini'}</button>}
         <button disabled={busy === story.id} style={{ ...button, color: G.red, borderColor: G.red }} onClick={() => dismiss(story)}>Dismiss</button>
       </div>}
-      {activeStory === story.id && <div style={{ borderTop: `1px solid ${border}`, marginTop: 12, paddingTop: 12 }}>
+      {activeStory === story.id && <div id={'ai-newsroom-editor-' + story.id} style={{ borderTop: `1px solid ${border}`, marginTop: 12, paddingTop: 12, scrollMarginTop: 24 }}>
         <div style={{ fontWeight: 800, color: text, marginBottom: 10 }}>3. Editorial review & publication</div>
         <label style={label}>HEADLINE</label><input style={{ ...input, marginBottom: 9 }} value={draft.title} onChange={e => setDraft(d => ({ ...d, title: e.target.value }))}/>
         <label style={label}>SUMMARY / EXCERPT</label><textarea style={{ ...input, minHeight: 65, marginBottom: 9, resize: 'vertical' }} value={draft.excerpt} onChange={e => setDraft(d => ({ ...d, excerpt: e.target.value }))}/>
