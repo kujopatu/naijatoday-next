@@ -28,6 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const image = new URL(toCloudinaryWm(post.image, 1200, 'jpg') ?? '/og-image.jpg', SITE_URL).toString();
   const shareTitle = post.seo_title?.trim() || post.title;
   const shareDescription = post.seo_description?.trim() || post.excerpt || undefined;
+  const canonicalUrl = new URL(postPath(post), SITE_URL).toString();
 
   return {
     title: `${post.seo_title?.trim() || post.title} | NaijaToday`,
@@ -41,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       images: [{ url: image, alt: shareTitle }],
       type: 'article',
       publishedTime: post.published_at || post.created_at,
-      modifiedTime: post.updated_at || post.created_at,
+      url: canonicalUrl,
+      modifiedTime: post.updated_at || post.published_at || post.created_at,
       authors: [post.author || 'NaijaToday Desk'],
       tags: post.tags ?? [],
     },
@@ -51,7 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: shareDescription,
       images: [{ url: image, alt: shareTitle }],
     },
-    alternates: { canonical: new URL(postPath(post), SITE_URL).toString() },
+    alternates: { canonical: canonicalUrl },
   };
 }
 
