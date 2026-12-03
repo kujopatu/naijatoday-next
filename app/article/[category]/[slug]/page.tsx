@@ -90,6 +90,16 @@ export default async function ArticlePage({ params }: Props) {
     supabase.from('author_profiles').select('bio,avatar_url,role_title').eq('author_name', post.author || '').maybeSingle(),
   ]);
 
+  // Adjacent stories use the already-cached recent list; no additional query is needed.
+  const orderedRecent = recentPosts as Post[];
+  const currentIndex = orderedRecent.findIndex((item) => item.id === post.id);
+  const navigation = currentIndex >= 0
+    ? {
+        newer: currentIndex > 0 ? orderedRecent[currentIndex - 1] : null,
+        older: currentIndex < orderedRecent.length - 1 ? orderedRecent[currentIndex + 1] : null,
+      }
+    : { newer: null, older: null };
+
   // Use the same optimized image for structured data and social previews.
   const image = new URL(toCloudinaryWm(post.image, 1200, 'jpg') ?? '/og-image.jpg', SITE_URL).toString();
 
@@ -140,7 +150,7 @@ export default async function ArticlePage({ params }: Props) {
           },
         ]}
       />
-      <ArticleView post={post} html={watermarkHtml(post.content ?? '')} related={related} authorProfile={authorProfile ?? null} />
+      <ArticleView post={post} html={watermarkHtml(post.content ?? '')} related={related} navigation={navigation} authorProfile={authorProfile ?? null} />
     </>
   );
 }
