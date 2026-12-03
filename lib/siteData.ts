@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { supabase, Post } from '@/lib/supabase';
+import { CATEGORIES, normalizeCategory } from '@/lib/theme';
 
 export type RecentPost = Pick<Post, 'id' | 'title' | 'category' | 'tags' | 'image'>;
 
@@ -25,6 +26,25 @@ export const getSiteHeaderStats = unstable_cache(
   },
   ['naijatoday-site-header-stats-v1'],
   { revalidate: 300, tags: ['site-header-stats'] }
+);
+
+// Share the published category list across homepage and category navigation.
+// The result is cached so navigation does not add a query on every render.
+export const getPublishedCategoryNames = unstable_cache(
+  async (): Promise<string[]> => {
+    const { data, error } = await supabase
+      .from('posts')
+      .select('category')
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .limit(500);
+
+    if (error) throw new Error(`Could not load published categories: ${error.message}`);
+    const available = new Set((data ?? []).map((row) => normalizeCategory(row.category, '')).filter(Boolean));
+    return CATEGORIES.filter((category) => available.has(category.name)).map((category) => category.name);
+  },
+  ['naijatoday-published-category-names-v1'],
+  { revalidate: 300, tags: ['published-category-names'] }
 );
 
 // One shared recent-story list supports related-story ranking on every article.
