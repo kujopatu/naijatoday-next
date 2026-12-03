@@ -1,8 +1,14 @@
+import type { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
 import SavedList from '@/components/SavedList';
+
+export const metadata: Metadata = {
+  title: 'Saved Stories — NaijaToday',
+  robots: { index: false, follow: false, googleBot: { index: false, follow: false, noimageindex: true } },
+};
 
 export const revalidate = 300;
 
