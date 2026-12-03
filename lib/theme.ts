@@ -21,6 +21,7 @@ export type Category = { name: string; icon: string; color: string };
 
 export const CATEGORIES: Category[] = [
   { name: 'National', icon: '🇳🇬', color: '#008751' },
+  { name: 'International', icon: '🌍', color: '#2563EB' },
   { name: 'Metro & Local', icon: '🏙️', color: '#3B82F6' },
   { name: 'Politics', icon: '🏛️', color: '#A8E6CF' },
   { name: 'Government & Policy', icon: '⚖️', color: '#64748B' },
@@ -56,6 +57,7 @@ export function normalizeCategory(value: string | null | undefined, fallback = '
   const candidate = (value || '').trim().toLowerCase();
   if (!candidate) return fallback;
   if (candidate === 'nigeria' || candidate === 'news' || candidate === 'national news') return 'National';
+  if (['world', 'world news', 'international news', 'foreign news', 'global news', 'international affairs'].includes(candidate)) return 'International';
   return CATEGORIES.find((category) => category.name.toLowerCase() === candidate)?.name || fallback;
 }
 

@@ -131,7 +131,10 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Source URL: ' + String(item.source_url || ''),
     'Source publication date: ' + String(item.source_published_at || 'Not supplied'),
     'Verified source material: ' + (verifiedSourceMaterial || 'No source summary or retrievable publisher text was supplied.'),
-    'Suggested category: ' + String(item.category || 'Nigeria'),
+    'Choose exactly one category from this list: National, International, Metro & Local, Politics, Government & Policy, Crime & Security, Business, Economy, Energy, Agriculture, Transport, Environment, Education, Jobs, Scholarships, Health, Technology, Science & Innovation, Sports, Entertainment, Music, Celebrity, Lifestyle, Food & Culture, Travel & Tourism, Relationship, Religion, Opinion, Diaspora, Viral, Forum.',
+    'Classify by the main subject and where the story takes place, not by the publisher or source website. Use International for general foreign/world affairs and major events whose primary focus is outside Nigeria. Use National for Nigeria-wide domestic affairs. Use Diaspora for stories primarily about Nigerians or Nigerian communities living abroad. For a foreign story that is mainly about a specific beat such as sport, business, technology, health or entertainment, use that subject category when it is the clearest fit. A story about a foreign event with direct Nigerian impact should use the most relevant Nigerian subject category when that impact is the main news angle.',
+    'Source feed category hint (may be absent; never treat it as a default): ' + String(item.category || 'Not supplied'),
+    'Do not default to National. Infer the most accurate category from the headline and verified source material.',
   ].join('\n');
   const payload = await callGemini(key, model, {
     systemInstruction: { parts: [{ text: 'Be a careful, neutral Nigerian newsroom editor. Never fabricate facts or sources.' }] },

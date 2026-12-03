@@ -161,7 +161,9 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     'Source publication date: ' + String(item.source_published_at || 'Not supplied'),
     'Source summary/extract: ' + String(item.source_summary || 'No summary supplied').slice(0, 3500),
     'Choose exactly one category from this list: ' + CATEGORIES_FOR_PROMPT,
-    'Suggested category: ' + String(item.category || 'National')
+    'Classify by the main subject and where the story takes place, not by the publisher or source website. Use International for general foreign/world affairs and major events whose primary focus is outside Nigeria. Use National for Nigeria-wide domestic affairs. Use Diaspora for stories primarily about Nigerians or Nigerian communities living abroad. For a foreign story that is mainly about a specific beat such as sport, business, technology, health or entertainment, use that subject category when it is the clearest fit. A story about a foreign event with direct Nigerian impact should use the most relevant Nigerian subject category when that impact is the main news angle.',
+    'Source feed category hint (may be absent; never treat it as a default): ' + String(item.category || 'Not supplied'),
+    'Do not default to National. Infer the most accurate category from the headline and verified source material.'
   ].join('\n');
   const payload = await callGeminiWithFallback(key, model, {
     systemInstruction: { parts: [{ text: 'Be a careful, neutral Nigerian newsroom editor. Never fabricate facts or sources.' }] },
