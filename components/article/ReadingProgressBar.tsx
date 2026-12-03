@@ -21,7 +21,7 @@ export default function ReadingProgressBar() {
     return () => window.removeEventListener('scroll', update);
   }, []);
   return (
-    <div role="progressbar" aria-label="Article reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 300, background: 'rgba(0,0,0,0.06)' }}>
+    <div role="progressbar" aria-label="Article reading progress" aria-valuetext={`${progress}% read`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 300, background: 'rgba(0,0,0,0.06)' }}>
       <div style={{ height: '100%', width: `${progress}%`, background: G.green, transition: 'width 0.1s linear' }} />
     </div>
   );
