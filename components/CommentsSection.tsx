@@ -155,11 +155,11 @@ export default function CommentsSection({ postId, postTitle, postAuthorEmail }: 
   };
 
   return (
-    <div ref={sectionRef} style={{ marginTop: 24 }}>
+    <section id="article-comments" ref={sectionRef} aria-labelledby="article-comments-heading" style={{ marginTop: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <div style={{ fontSize: 16, fontWeight: 700, color: text, fontFamily: 'Georgia,serif' }}>
+        <h2 id="article-comments-heading" style={{ fontSize: 16, fontWeight: 700, color: text, fontFamily: 'Georgia,serif', margin: 0 }}>
           💬 Comments ({comments.length})
-        </div>
+        </h2>
         {newCount > 0 && (
           <span
             style={{ background: G.green, color: '#fff', fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 10 }}
@@ -184,6 +184,7 @@ export default function CommentsSection({ postId, postTitle, postAuthorEmail }: 
           <input
             value={guestName}
             onChange={(e) => setGuestName(e.target.value.slice(0, 30))}
+            aria-label="Display name (optional)"
             placeholder="Display name (optional)"
             maxLength={30}
             style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', marginBottom: 8, borderRadius: 8, border: `1px solid ${border}`, background: darkMode ? '#111520' : '#f5f7fa', color: text, fontSize: 13 }}
@@ -193,6 +194,7 @@ export default function CommentsSection({ postId, postTitle, postAuthorEmail }: 
           <input
             value={comment}
             onChange={(e) => setComment(e.target.value)}
+            aria-label="Write a comment"
             placeholder="Join the conversation — share your thoughts…"
             onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handlePost()}
             maxLength={2000}
@@ -203,6 +205,7 @@ export default function CommentsSection({ postId, postTitle, postAuthorEmail }: 
             }}
           />
           <button
+            type="button"
             onClick={handlePost}
             disabled={posting || !comment.trim()}
             style={{ background: G.green, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontWeight: 600, cursor: posting || !comment.trim() ? 'not-allowed' : 'pointer', opacity: posting || !comment.trim() ? 0.7 : 1 }}
@@ -239,6 +242,6 @@ export default function CommentsSection({ postId, postTitle, postAuthorEmail }: 
           </div>
         ))
       )}
-    </div>
+    </section>
   );
 }
