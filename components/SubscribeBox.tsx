@@ -1,84 +1,106 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useToast } from './ToastProvider';
 
 type Status = 'idle' | 'loading' | 'done' | 'already' | 'error';
 
-// Port of the original home "Never Miss a Story" box. Emails go into the
-// `subscribers` table (the same one Admin → User Management reads).
+// Uses the existing subscribers table shared with Admin → User Management.
 export default function SubscribeBox() {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [email, setEmail] = useState('');
   const [status, setStatus] = useState<Status>('idle');
-  const { showToast } = useToast();
 
-  const reset = (ms: number) => setTimeout(() => setStatus('idle'), ms);
+  const subscribe = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) return;
 
-  const subscribe = async () => {
-    const email = (inputRef.current?.value || '').trim().toLowerCase();
-    if (!email || !email.includes('@') || !email.includes('.')) {
-      setStatus('error');
-      reset(3000);
-      return;
-    }
     setStatus('loading');
     try {
-      const { data: existing } = await supabase.from('subscribers').select('email').eq('email', email).maybeSingle();
-      if (existing) {
+      // Let the unique constraint handle duplicates in one request. This avoids
+      // a separate lookup and does not reveal whether an address is registered.
+      const { error } = await supabase.from('subscribers').insert([{
+        email: normalizedEmail,
+        subscribed_at: new Date().toISOString(),
+      }]);
+
+      if (error?.code === '23505') {
         setStatus('already');
-        reset(4000);
         return;
       }
-      const { error } = await supabase.from('subscribers').insert([{ email, subscribed_at: new Date().toISOString() }]);
-      if (error && error.code !== '23505') {
-        showToast('Subscribe error: ' + error.message);
+      if (error) {
         setStatus('error');
-        reset(3000);
         return;
       }
-      if (inputRef.current) inputRef.current.value = '';
-      setStatus(error ? 'already' : 'done');
-      reset(4000);
+
+      setEmail('');
+      setStatus('done');
     } catch {
-      showToast('Subscribe failed. Check your connection and try again.');
       setStatus('error');
-      reset(3000);
     }
   };
 
+  const reset = () => setStatus('idle');
+
   return (
-    <div
+    <section
+      aria-labelledby="naija-subscribe-title"
       style={{ background: 'linear-gradient(135deg, #005c37, #0a2018)', borderRadius: 12, padding: 24, textAlign: 'center', border: '1px solid rgba(0,135,81,0.3)', marginBottom: 16 }}
     >
-      <div style={{ fontSize: 28, marginBottom: 8 }}>🚀</div>
-      <div style={{ fontSize: 18, fontWeight: 700, color: '#fff', marginBottom: 6, fontFamily: 'Georgia,serif' }}>Never Miss a Story</div>
-      <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginBottom: 16 }}>Get the Daily Naija Digest. Free forever.</div>
-      {status === 'done' || status === 'already' ? (
-        <div style={{ background: 'rgba(0,135,81,0.3)', borderRadius: 8, padding: '12px 16px', color: '#fff', fontSize: 14, fontWeight: 600 }}>
-          {status === 'already' ? "😊 You're already subscribed. We'll keep the good stuff coming!" : '🎉 Subscribed! Welcome to the Naija Digest.'}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', gap: 8, maxWidth: 420, margin: '0 auto', flexWrap: 'wrap' }}>
-          <input
-            ref={inputRef}
-            name="email"
-            type="email"
-            placeholder="Enter your email…"
-            autoComplete="email"
-            onKeyDown={(e) => e.key === 'Enter' && subscribe()}
-            style={{ flex: 1, minWidth: 180, padding: '10px 14px', borderRadius: 8, border: status === 'error' ? '1px solid #ff6b6b' : '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.1)', color: '#fff', fontSize: 14, outline: 'none', fontFamily: 'Georgia,serif' }}
-          />
-          <button
-            onClick={subscribe}
-            disabled={status === 'loading'}
-            style={{ background: '#F4A800', color: '#000', border: 'none', borderRadius: 8, padding: '10px 16px', fontWeight: 700, cursor: status === 'loading' ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', opacity: status === 'loading' ? 0.7 : 1 }}
-          >
-            {status === 'loading' ? 'Subscribing…' : 'Subscribe'}
-          </button>
-        </div>
+      <div aria-hidden="true" style={{ fontSize: 28, marginBottom: 8 }}>🚀</div>
+      <h2 id="naija-subscribe-title" style={{ fontSize: 18, fontWeight: 700, color: '#fff', margin: '0 0 6px', fontFamily: 'Georgia,serif' }}>Never Miss a Story</h2>
+      <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.78)', margin: '0 0 16px' }}>Get the Daily Naija Digest. Free forever.</p>
+
+      <div aria-live="polite" aria-atomic="true">
+        {status === 'done' || status === 'already' ? (
+          <div style={{ background: 'rgba(0,135,81,0.3)', borderRadius: 8, padding: '12px 16px', color: '#fff', fontSize: 14, fontWeight: 600 }}>
+            <p style={{ margin: 0 }}>{status === 'already' ? "This email is already subscribed." : 'You’re subscribed! Welcome to the Naija Digest.'}</p>
+            <button type="button" onClick={reset} style={{ marginTop: 10, border: '1px solid rgba(255,255,255,.55)', borderRadius: 7, padding: '7px 11px', color: '#fff', background: 'transparent', fontWeight: 700, cursor: 'pointer' }}>
+              Subscribe another email
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={subscribe} style={{ display: 'flex', gap: 8, maxWidth: 420, margin: '0 auto', flexWrap: 'wrap' }}>
+            <label htmlFor="naija-newsletter-email" style={{ position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 }}>
+              Email address
+            </label>
+            <input
+              id="naija-newsletter-email"
+              name="email"
+              type="email"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (status === 'error') setStatus('idle');
+              }}
+              placeholder="Enter your email…"
+              autoComplete="email"
+              inputMode="email"
+              required
+              maxLength={254}
+              disabled={status === 'loading'}
+              aria-invalid={status === 'error'}
+              aria-describedby={status === 'error' ? 'naija-newsletter-error' : undefined}
+              style={{ flex: 1, minWidth: 180, padding: '10px 14px', borderRadius: 8, border: status === 'error' ? '1px solid #ff6b6b' : '1px solid rgba(255,255,255,0.35)', background: 'rgba(255,255,255,0.1)', color: '#fff', fontSize: 14, outline: 'none', fontFamily: 'Georgia,serif' }}
+            />
+            <button
+              type="submit"
+              disabled={status === 'loading' || !email.trim()}
+              style={{ background: '#F4A800', color: '#000', border: 'none', borderRadius: 8, padding: '10px 16px', fontWeight: 700, cursor: status === 'loading' || !email.trim() ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', opacity: status === 'loading' || !email.trim() ? 0.7 : 1 }}
+            >
+              {status === 'loading' ? 'Subscribing…' : 'Subscribe'}
+            </button>
+          </form>
+        )}
+      </div>
+      {status === 'error' && (
+        <p id="naija-newsletter-error" role="alert" style={{ fontSize: 12, color: '#ffb0b0', margin: '9px 0 0' }}>
+          We couldn’t complete your subscription. Please check your connection and try again.
+        </p>
       )}
-      {status === 'error' && <div style={{ fontSize: 11, color: '#ff8080', marginTop: 6 }}>Please enter a valid email address</div>}
-    </div>
+      <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.62)', margin: '12px 0 0' }}>
+        News and updates from NaijaToday, delivered to your inbox.
+      </p>
+    </section>
   );
 }
