@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 import { G } from '@/lib/theme';
 import { useAuth } from '../AuthProvider';
 import { useTheme } from '../ThemeProvider';
@@ -45,21 +44,23 @@ export default function AINewsroomMonitor() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (sessionError || !token) throw new Error('Your admin session has expired. Sign in again.');
-      const [newsroomResponse, activityResult, scheduledResult] = await Promise.all([
-        fetch('/api/admin/ai-newsroom', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }),
-        supabase.from('admin_activity_log').select('action,detail,created_at')
-          .in('action', ['ai_newsroom_cycle', 'ai_newsroom_manual_collection_started', 'ai_newsroom_manual_collection_failed', 'ai_newsroom_feed_checked', 'ai_newsroom_feed_failed', 'ai_newsroom_queue_failed', 'ai_newsroom_draft_failed', 'scheduled_articles_published', 'scheduled_publishing_failed', 'scheduled_publishing_sync_failed'])
-          .order('created_at', { ascending: false }).limit(60),
+      const headers = { Authorization: `Bearer ${token}` };
+      const [newsroomResponse, activityResponse, scheduledResult] = await Promise.all([
+        fetch('/api/admin/ai-newsroom', { headers, cache: 'no-store' }),
+        fetch('/api/admin/activity-log?source=ai-newsroom', { headers, cache: 'no-store' }),
         supabase.from('posts').select('id,title,scheduled_at').eq('workflow_status', 'scheduled')
           .eq('published', false).order('scheduled_at', { ascending: true }).limit(12),
       ]);
-      const payload = await newsroomResponse.json().catch(() => ({}));
+      const [payload, activityPayload] = await Promise.all([
+        newsroomResponse.json().catch(() => ({})),
+        activityResponse.json().catch(() => ({})),
+      ]);
       if (!newsroomResponse.ok) throw new Error(payload.error || 'Could not load AI Newsroom status.');
       setSources((payload.sources || []) as Source[]);
       setItems((payload.items || []) as Item[]);
-      if (activityResult.error) throw new Error('Could not read automation activity: ' + activityResult.error.message);
+      if (!activityResponse.ok) throw new Error('Could not read automation activity: ' + (activityPayload.error || 'Request failed.'));
       if (scheduledResult.error) throw new Error('Could not read scheduled articles: ' + scheduledResult.error.message);
-      setActivity((activityResult.data || []) as Activity[]);
+      setActivity((activityPayload.entries || []) as Activity[]);
       setScheduled((scheduledResult.data || []) as ScheduledPost[]);
       setUpdatedAt(new Date().toLocaleString('en-NG'));
     } catch (e) {
