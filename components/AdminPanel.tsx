@@ -91,6 +91,8 @@ export default function AdminPanel() {
   const { darkMode, card, border, text, muted } = useTheme();
 
   const [activeSection, setActiveSection] = useState(isAdmin ? 'command-centre' : isModerator ? 'forum' : isEditor ? 'editorial-workflow' : 'new');
+  const sectionTopRef = useRef<HTMLElement>(null);
+  const previousSectionRef = useRef(activeSection);
   const [adminNavCollapsed, setAdminNavCollapsed] = useState(false);
   const [workspacePreferencesReady, setWorkspacePreferencesReady] = useState(false);
   const visibleMenuGroups = isAdmin ? ADMIN_MENU_GROUPS : isModerator
@@ -134,6 +136,16 @@ export default function AdminPanel() {
     }
   }, [activeSection, adminNavCollapsed, workspacePreferencesReady]);
 
+  // Scroll the content pane into view whenever a workspace destination changes.
+  // This covers sidebar links, quick actions, dashboard cards and workflow shortcuts.
+  useEffect(() => {
+    if (previousSectionRef.current === activeSection) return;
+    previousSectionRef.current = activeSection;
+    const frame = window.requestAnimationFrame(() => {
+      sectionTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeSection]);
   const [pendingCount, setPendingCount] = useState(0);
   type ActivityEntry = { id: string | number; action: string; detail: string | null; admin_email: string | null; created_at: string };
   type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };
@@ -846,7 +858,7 @@ export default function AdminPanel() {
             'publishing-monitor': activityStats.facebookPending + activityStats.facebookFailed,
           }}
         />
-        <main className="admin-hybrid-content" style={{ minWidth: 0 }}>
+        <main ref={sectionTopRef} className="admin-hybrid-content" style={{ minWidth: 0, scrollMarginTop: 24 }}>
 
 
       {!BUILT_TABS.has(activeSection) && (
