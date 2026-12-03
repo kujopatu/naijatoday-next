@@ -33,6 +33,27 @@ export async function GET(request: NextRequest) {
   if (!actor) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   try {
     const admin = serviceClient();
+    if (request.nextUrl.searchParams.get('source') === 'ai-newsroom') {
+      const actions = [
+        'ai_newsroom_cycle',
+        'ai_newsroom_manual_collection_started',
+        'ai_newsroom_manual_collection_failed',
+        'ai_newsroom_feed_checked',
+        'ai_newsroom_feed_failed',
+        'ai_newsroom_queue_failed',
+        'ai_newsroom_draft_failed',
+        'scheduled_articles_published',
+        'scheduled_publishing_failed',
+        'scheduled_publishing_sync_failed',
+      ];
+      const { data, error } = await admin.from('admin_activity_log')
+        .select('action,detail,created_at')
+        .in('action', actions)
+        .order('created_at', { ascending: false })
+        .limit(60);
+      if (error) throw error;
+      return NextResponse.json({ entries: data ?? [] });
+    }
     if (request.nextUrl.searchParams.get('countOnly') === '1') {
       const { count, error } = await admin.from('admin_activity_log').select('id', { count: 'exact', head: true });
       if (error) throw error;
