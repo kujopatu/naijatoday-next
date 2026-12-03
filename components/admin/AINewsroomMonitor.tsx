@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import { G } from '@/lib/theme';
 import { useAuth } from '../AuthProvider';
 import { useTheme } from '../ThemeProvider';
