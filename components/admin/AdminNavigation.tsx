@@ -117,6 +117,7 @@ export default function AdminNavigation({
 
   return (
     <aside
+      className="admin-navigation"
       aria-label="Admin navigation"
       style={{
         minWidth: 0,
@@ -346,6 +347,20 @@ export default function AdminNavigation({
           ))}
         </div>
       )}
+      <style jsx>{`
+        .admin-navigation { min-width: 0; }
+        @media (max-width: 760px) {
+          .admin-navigation {
+            position: relative !important;
+            top: auto !important;
+            max-height: min(44vh, 380px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+          }
+          .admin-navigation button { min-height: 38px; }
+        }
+      `}</style>
     </aside>
   );
 }
