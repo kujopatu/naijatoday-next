@@ -192,7 +192,8 @@ export default function ArticleView({ post, html, related, navigation, authorPro
         .article-title { overflow-wrap: anywhere; letter-spacing: -0.35px; }
         @media (max-width: 680px) { article { padding-top: 16px !important; } }
         .article-hero-image { display: block; max-height: 520px; object-fit: cover; object-position: center; }
-        .article-body { max-width: 720px; font-size: 18px; line-height: 1.85; overflow-wrap: anywhere; }\n        .article-body :is(h2, h3, h4) { scroll-margin-top: 88px; }\n        .article-body :is(a, button):focus-visible, article a:focus-visible, article button:focus-visible { outline: 3px solid ${G.green}; outline-offset: 3px; border-radius: 4px; }
+        .article-body { max-width: 720px; font-size: 18px; line-height: 1.85; overflow-wrap: anywhere; }
+        .article-body :is(h2, h3, h4) { scroll-margin-top: 88px; }\n        .article-body :is(a, button):focus-visible, article a:focus-visible, article button:focus-visible { outline: 3px solid ${G.green}; outline-offset: 3px; border-radius: 4px; }
         @media (max-width: 680px) {
           .article-title { font-size: 26px !important; line-height: 1.22 !important; }
           .article-hero-image { max-height: 340px; }
