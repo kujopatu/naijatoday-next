@@ -212,17 +212,21 @@ export default async function generateAiArticleBackground(request: Request) {
     return new Response('Story not found.', { status: 404 });
   }
 
-  const { error: startError } = await db.from('ai_newsroom_items').update({
+  const { data: claimedItem, error: startError } = await db.from('ai_newsroom_items').update({
     status: 'generating',
     generation_error: null,
     generation_retry_count: 0,
     generation_started_at: now,
     generation_attempts: (item.generation_attempts || 0) + 1,
     updated_at: now,
-  }).eq('id', item.id);
+  }).eq('id', item.id).eq('status', 'queued').select('id').maybeSingle();
   if (startError) {
     console.error('Could not mark AI article generation as started:', startError.message);
     return new Response('Could not update the story status. Please retry.', { status: 500 });
+  }
+  if (!claimedItem) {
+    console.log('AI article generation was already claimed or is no longer queued:', item.id);
+    return new Response('This article generation job has already been claimed.', { status: 409 });
   }
 
   try {
