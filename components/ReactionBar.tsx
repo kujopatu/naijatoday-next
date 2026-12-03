@@ -138,6 +138,7 @@ export default function ReactionBar({ postId }: { postId: string }) {
               type="button"
               onClick={() => void handleReact(emoji)}
               title={label}
+              aria-label={`${label} reaction${count > 0 ? `, ${count} total` : ''}${active ? ', selected' : ''}`}
               disabled={!identityReady || !actorKey || busy}
               aria-pressed={active}
               style={{
