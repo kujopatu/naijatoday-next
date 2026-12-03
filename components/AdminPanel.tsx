@@ -1728,7 +1728,7 @@ export default function AdminPanel() {
             grid-template-columns: minmax(0, 1fr);
             gap: 12px;
           }
-          .admin-hybrid-content { min-width: 0; overflow: hidden; }
+          .admin-hybrid-content { min-width: 0; overflow-x: clip; }
           .admin-hybrid-content > * { max-width: 100%; min-width: 0; }
           .admin-hybrid-content table { display: block; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
           .admin-hybrid-content input, .admin-hybrid-content select, .admin-hybrid-content textarea { max-width: 100%; }
