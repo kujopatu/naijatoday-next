@@ -798,7 +798,7 @@ export default function AdminPanel() {
   };
 
   return (
-    <div style={{ maxWidth: 1000, margin: '0 auto', padding: '24px 16px' }}>
+    <div className="admin-workspace-shell" style={{ maxWidth: 1000, margin: '0 auto', padding: '24px 16px' }}>
       <div
         style={{
           background: `linear-gradient(135deg, ${G.greenDark}, #0a2018)`,
@@ -816,8 +816,8 @@ export default function AdminPanel() {
           <div style={{ fontSize: 22, fontWeight: 700, color: '#fff', fontFamily: 'Georgia,serif' }}>⚡ NaijaToday Editorial Workspace</div>
           <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 4 }}>Draft, review and manage NaijaToday content</div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 8, padding: '8px 16px', fontSize: 13, color: '#fff' }}>👤 {userEmail}</div>
+        <div className="admin-workspace-meta" style={{ display: 'flex', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+          <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 8, padding: '8px 16px', fontSize: 13, color: '#fff', overflowWrap: 'anywhere', minWidth: 0 }}>👤 {userEmail}</div>
           <div style={{ background: G.green, borderRadius: 8, padding: '8px 16px', fontSize: 13, color: '#fff', fontWeight: 600 }}>{posts.length} Articles</div>
         </div>
       </div>
@@ -1711,6 +1711,7 @@ export default function AdminPanel() {
         </main>
       </div>
       <style jsx>{`
+        .admin-hybrid-content { min-width: 0; width: 100%; }
         .admin-hybrid-layout {
           display: grid;
           grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
@@ -1721,11 +1722,19 @@ export default function AdminPanel() {
           grid-template-columns: 76px minmax(0, 1fr);
         }
         @media (max-width: 760px) {
+          .admin-workspace-shell { padding: 12px 10px !important; }
           .admin-hybrid-layout,
           .admin-hybrid-layout.is-collapsed {
             grid-template-columns: minmax(0, 1fr);
-            gap: 14px;
+            gap: 12px;
           }
+          .admin-hybrid-content { min-width: 0; overflow: hidden; }
+          .admin-hybrid-content > * { max-width: 100%; min-width: 0; }
+          .admin-hybrid-content table { display: block; width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+          .admin-hybrid-content input, .admin-hybrid-content select, .admin-hybrid-content textarea { max-width: 100%; }
+          .admin-hybrid-content button { max-width: 100%; }
+          .admin-workspace-meta { width: 100%; }
+          .admin-workspace-meta > div { max-width: 100%; }
         }
       `}</style>
     </div>
