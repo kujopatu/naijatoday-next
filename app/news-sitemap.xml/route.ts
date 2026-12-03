@@ -15,8 +15,9 @@ export async function GET() {
   try {
     const { data } = await supabase
       .from('posts').select('id, title, category, created_at, published_at')
-      .eq('published', true).gte('published_at', since)
-      .order('published_at', { ascending: false }).limit(1000);
+      .eq('published', true)
+      .or(`published_at.gte.${since},and(published_at.is.null,created_at.gte.${since})`)
+      .order('created_at', { ascending: false }).limit(1000);
     posts = data ?? [];
   } catch { /* serve an empty, valid sitemap */ }
 
