@@ -5,7 +5,10 @@ import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
 import ProfileView from '@/components/ProfileView';
 
-export const metadata: Metadata = { title: 'My Profile — NaijaToday' };
+export const metadata: Metadata = {
+  title: 'My Profile — NaijaToday',
+  robots: { index: false, follow: false, googleBot: { index: false, follow: false, noimageindex: true } },
+};
 export const revalidate = 300;
 
 export default async function ProfilePage() {
