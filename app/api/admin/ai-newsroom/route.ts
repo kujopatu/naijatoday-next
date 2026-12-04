@@ -242,8 +242,12 @@ export async function GET(request: NextRequest) {
   try {
     const db = serviceClient();
     const [sources, items] = await Promise.all([
-      db.from('ai_newsroom_sources').select('*').order('created_at', { ascending: false }),
-      db.from('ai_newsroom_items').select('*').neq('status', 'dismissed').order('created_at', { ascending: false }).limit(60),
+      db.from('ai_newsroom_sources').select('id,name,is_active,feed_url').order('created_at', { ascending: false }),
+      db.from('ai_newsroom_items')
+        .select('id,source_name,source_title,status,created_at,updated_at,generation_error,generated_title,post_id,source_published_at,generated_excerpt')
+        .neq('status', 'dismissed')
+        .order('created_at', { ascending: false })
+        .limit(60),
     ]);
     if (sources.error) throw sources.error;
     if (items.error) throw items.error;
