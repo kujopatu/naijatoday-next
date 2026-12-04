@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isAutomatedCrawler } from '@/lib/clientTraffic';
 import { G } from '@/lib/theme';
 import { getVoterKey } from '@/lib/voter';
 import { useAuth } from '../AuthProvider';
@@ -21,6 +22,7 @@ export default function PollWidget({ postId }: { postId: string }) {
 
   useEffect(() => {
     let active = true;
+    if (isAutomatedCrawler()) return () => { active = false; };
     (async () => {
       const { data: p } = await supabase.from('polls').select('*').eq('post_id', postId).limit(1).maybeSingle();
       if (!active || !p) return;

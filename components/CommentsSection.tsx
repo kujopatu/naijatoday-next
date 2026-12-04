@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isAutomatedCrawler } from '@/lib/clientTraffic';
 import { G } from '@/lib/theme';
 import { useAuth } from './AuthProvider';
 import { useTheme } from './ThemeProvider';
@@ -40,14 +41,16 @@ export default function CommentsSection({ postId, postTitle, postAuthorEmail }: 
   usernameRef.current = username;
 
   const load = useCallback(async () => {
+    if (isAutomatedCrawler()) { setLoading(false); return; }
     setLoading(true);
     try {
       const { data, error } = await supabase
         .from('comments')
-        .select('*')
+        .select('id,post_id,user,text,created_at')
         .eq('post_id', postId)
-        .order('created_at', { ascending: true });
-      if (!error && data) setComments(data as Comment[]);
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (!error && data) setComments((data as Comment[]).reverse());
     } catch {
       /* leave the list empty */
     }
@@ -73,7 +76,7 @@ export default function CommentsSection({ postId, postTitle, postAuthorEmail }: 
   }, [isVisible]);
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!isVisible || isAutomatedCrawler()) return;
     const channel = supabase
       .channel(`comments:${postId}`)
       .on(

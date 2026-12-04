@@ -25,7 +25,7 @@ export const getSiteHeaderStats = unstable_cache(
     };
   },
   ['naijatoday-site-header-stats-v1'],
-  { revalidate: 300, tags: ['site-header-stats'] }
+  { revalidate: 3600, tags: ['site-header-stats'] }
 );
 
 // Share the published category list across homepage and category navigation.
@@ -44,7 +44,7 @@ export const getPublishedCategoryNames = unstable_cache(
     return CATEGORIES.filter((category) => available.has(category.name)).map((category) => category.name);
   },
   ['naijatoday-published-category-names-v1'],
-  { revalidate: 300, tags: ['published-category-names'] }
+  { revalidate: 3600, tags: ['published-category-names'] }
 );
 
 // One shared recent-story list supports related-story ranking on every article.
@@ -62,5 +62,5 @@ export const getRecentPublishedPosts = unstable_cache(
     return (data ?? []) as RecentPost[];
   },
   ['naijatoday-recent-published-posts-v1'],
-  { revalidate: 300, tags: ['recent-published-posts'] }
+  { revalidate: 3600, tags: ['recent-published-posts'] }
 );

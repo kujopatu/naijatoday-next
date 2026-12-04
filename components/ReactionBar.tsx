@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isAutomatedCrawler } from '@/lib/clientTraffic';
 import { G } from '@/lib/theme';
 import { useTheme } from './ThemeProvider';
 import { useToast } from './ToastProvider';
@@ -77,6 +78,10 @@ export default function ReactionBar({ postId }: { postId: string }) {
       }
     };
 
+    if (isAutomatedCrawler()) {
+      setIdentityReady(true);
+      return () => { active = false; };
+    }
     void initialise();
     void loadCounts();
     return () => { active = false; };

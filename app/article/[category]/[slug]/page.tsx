@@ -89,7 +89,9 @@ export default async function ArticlePage({ params }: Props) {
   const [recentPosts, headerStats, { data: authorProfile }] = await Promise.all([
     getRecentPublishedPosts().catch(() => []),
     getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
-    supabase.from('author_profiles').select('bio,avatar_url,role_title').eq('author_name', post.author || '').maybeSingle(),
+    post.author && post.author !== 'NaijaToday Desk'
+      ? supabase.from('author_profiles').select('bio,avatar_url,role_title').eq('author_name', post.author).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
 
   // Adjacent stories use the already-cached recent list; no additional query is needed.

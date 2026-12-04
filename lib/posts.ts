@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import { unstable_cache } from 'next/cache';
 import { supabase, Post } from './supabase';
 
 export function slugify(title: string | null | undefined): string {
@@ -43,14 +44,22 @@ export const getPostBySlug = cache(async function getPostBySlug(
     // lookup fetched id/category first, then made a second request for the
     // complete row. Published suffixes were checked for collisions before
     // this change; retain the category and UUID-suffix validation regardless.
-    const { data: candidates, error } = await supabase
-      .from('posts')
-      .select('*')
-      .eq('published', true)
-      .eq('id_suffix', idSuffix)
-      .limit(10);
-
-    if (error || !candidates) return null;
+    const loadCandidates = unstable_cache(
+      async () => {
+        const { data, error } = await supabase
+          .from('posts')
+          .select('*')
+          .eq('published', true)
+          .eq('id_suffix', idSuffix)
+          .limit(10);
+        if (error || !data) return null;
+        return data as Post[];
+      },
+      ['naijatoday-public-post-by-suffix-v1', idSuffix],
+      { revalidate: 3600, tags: ['published-posts'] }
+    );
+    const candidates = await loadCandidates();
+    if (!candidates) return null;
 
     const match = candidates.find(
       (p) =>

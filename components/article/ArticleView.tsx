@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Post, supabase } from '@/lib/supabase';
+import { isAutomatedCrawler } from '@/lib/clientTraffic';
 import { findCategory, G } from '@/lib/theme';
 import { postPath } from '@/lib/posts';
 import { toCloudinaryWm } from '@/lib/watermark';
@@ -39,6 +40,7 @@ export default function ArticleView({ post, html, related, navigation, authorPro
 
   // Count the view once per mount, update streak, log reading history.
   useEffect(() => {
+    if (isAutomatedCrawler()) return;
     supabase.rpc('increment_post_views', { p_id: post.id }).then(() => {});
     const before = getStreakInfo();
     recordReadToday();
@@ -48,7 +50,7 @@ export default function ArticleView({ post, html, related, navigation, authorPro
   }, [post.id]);
 
   useEffect(() => {
-    if (!loggedIn || !userEmail) return;
+    if (isAutomatedCrawler() || !loggedIn || !userEmail) return;
     supabase.from('reading_history')
       .upsert({ user_email: userEmail, post_id: post.id, read_at: new Date().toISOString() }, { onConflict: 'user_email,post_id' })
       .then(() => {});
