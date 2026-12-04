@@ -147,6 +147,7 @@ export default function AdminPanel() {
     return () => window.cancelAnimationFrame(frame);
   }, [activeSection]);
   const [pendingCount, setPendingCount] = useState(0);
+  const pendingCountLoadedAtRef = useRef(0);
   type ActivityEntry = { id: string | number; action: string; detail: string | null; admin_email: string | null; created_at: string };
   type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };
   type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };
@@ -163,8 +164,16 @@ export default function AdminPanel() {
   useEffect(() => {
     // The pending queue count is only needed while the Forum section is open.
     if (activeSection !== 'forum') return;
+    // Keep the navigation badge fresh without repeating the count query on
+    // every quick switch back to the Forum workspace.
+    if (pendingCountLoadedAtRef.current && Date.now() - pendingCountLoadedAtRef.current < 60_000) return;
     supabase.from('forum_threads').select('id', { count: 'exact', head: true }).eq('status', 'pending')
-      .then(({ count }) => setPendingCount(count ?? 0));
+      .then(({ count, error }) => {
+        if (!error) {
+          setPendingCount(count ?? 0);
+          pendingCountLoadedAtRef.current = Date.now();
+        }
+      });
   }, [activeSection]);
 
   // Articles
@@ -179,6 +188,7 @@ export default function AdminPanel() {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [subscriberCount, setSubscriberCount] = useState<number | null>(null);
   const [commentTotal, setCommentTotal] = useState<number>(0);
+  const commentTotalLoadedAtRef = useRef(0);
   const postsLoadedAtRef = useRef(0);
   const subscriberCountLoadedAtRef = useRef(0);
   const [editId, setEditId] = useState<string | null>(null);
@@ -288,8 +298,24 @@ export default function AdminPanel() {
 
   // ---------- Articles ----------
 
+  const loadVisibleCommentTotal = async () => {
+    if (commentTotalLoadedAtRef.current && Date.now() - commentTotalLoadedAtRef.current < 300_000) return;
+    const { count, error } = await supabase.from('comments')
+      .select('id', { count: 'exact', head: true })
+      .eq('is_hidden', false);
+    if (!error) {
+      setCommentTotal(count ?? 0);
+      commentTotalLoadedAtRef.current = Date.now();
+    } else {
+      console.error('Could not load visible comment total:', error.message);
+    }
+  };
+
   const loadPosts = async (includeOverviewCounts = activeSection === 'overview', useCache = false) => {
-    if (useCache && posts.length > 0 && Date.now() - postsLoadedAtRef.current < 60_000) return;
+    if (useCache && posts.length > 0 && Date.now() - postsLoadedAtRef.current < 60_000) {
+      if (includeOverviewCounts) await loadVisibleCommentTotal();
+      return;
+    }
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -302,14 +328,7 @@ export default function AdminPanel() {
       if (!error && data) {
         setPosts(data as AdminPostRow[]);
         postsLoadedAtRef.current = Date.now();
-        if (includeOverviewCounts) {
-          const { count: visibleCommentCount, error: commentsError } = await supabase
-            .from('comments')
-            .select('id', { count: 'exact', head: true })
-            .eq('is_hidden', false);
-          if (!commentsError) setCommentTotal(visibleCommentCount ?? 0);
-          else console.error('Could not load visible comment total:', commentsError.message);
-        }
+        if (includeOverviewCounts) await loadVisibleCommentTotal();
       }
     } catch (e) {
       console.error(e);
