@@ -27,8 +27,7 @@ const getCachedSearchResults = (mode: 'tag' | 'query', term: string, page: numbe
     if (mode === 'tag') {
       request = request.contains('tags', [term]);
     } else {
-      const escaped = term.replace(/[%_]/g, '\\const QUICK_CATEGORIES = ['National', 'Politics', 'Business', 'Economy', 'Entertainment', 'Sports', 'Technology', 'Jobs', 'Education'];
-');
+      const escaped = term.replace(/[%_]/g, '\\$&');
       request = request.or(`title.ilike.%${escaped}%,excerpt.ilike.%${escaped}%,category.ilike.%${escaped}%,author.ilike.%${escaped}%`);
     }
     const { data, count, error } = await request
