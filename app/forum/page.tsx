@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import { ForumThread } from '@/lib/forum';
 import { G } from '@/lib/theme';
+import { getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
@@ -17,17 +18,18 @@ export const metadata: Metadata = {
 };
 
 export default async function ForumPage() {
-  const [{ data: threads }, { count: articleCount }, { count: memberCount }] = await Promise.all([
-    // Only approved threads are public — pending ones need moderation,
-    // which is part of the not-yet-built admin/auth system.
-    supabase.from('forum_threads').select('*').neq('status', 'pending').order('created_at', { ascending: false }),
-    supabase.from('posts').select('*', { count: 'exact', head: true }).eq('published', true),
-    supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'user'),
+  const [{ data: threads }, headerStats] = await Promise.all([
+    // Only approved threads are public; fetch only fields used by the forum list.
+    supabase.from('forum_threads')
+      .select('id,title,body,preview,category,author,author_email,replies,views,hot,pinned,closed,status,upvotes,created_at')
+      .neq('status', 'pending')
+      .order('created_at', { ascending: false }),
+    getSiteHeaderStats(),
   ]);
 
   return (
     <>
-      <SiteHeader articleCount={articleCount ?? 0} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
       <CategoryPills />
       <div style={{ maxWidth: 900, margin: '0 auto', padding: '24px 16px' }}>

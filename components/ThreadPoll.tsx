@@ -25,7 +25,7 @@ export default function ThreadPoll({ threadId }: { threadId: number }) {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data: p } = await supabase.from('polls').select('*').eq('thread_id', threadId).limit(1).maybeSingle();
+      const { data: p } = await supabase.from('polls').select('id,question,options,is_active,closes_at').eq('thread_id', threadId).limit(1).maybeSingle();
       if (!active || !p) return;
       const options: string[] = Array.isArray(p.options) ? p.options : [];
       setPoll({ id: p.id, question: p.question, options });

@@ -24,7 +24,7 @@ export default function PollWidget({ postId }: { postId: string }) {
     let active = true;
     if (isAutomatedCrawler()) return () => { active = false; };
     (async () => {
-      const { data: p } = await supabase.from('polls').select('*').eq('post_id', postId).limit(1).maybeSingle();
+      const { data: p } = await supabase.from('polls').select('id,question,options,is_active,closes_at').eq('post_id', postId).limit(1).maybeSingle();
       if (!active || !p) return;
       const options: string[] = Array.isArray(p.options) ? p.options : [];
       setPoll({ ...p, options } as Poll);

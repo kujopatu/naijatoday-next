@@ -18,7 +18,7 @@ export default function ForumManager() {
   const loadThreads = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('forum_threads').select('*').order('created_at', { ascending: false });
+      const { data, error } = await supabase.from('forum_threads').select('id,title,body,preview,category,author,author_email,replies,views,hot,pinned,closed,status,upvotes,created_at').order('created_at', { ascending: false });
       if (!error && data) {
         const all = data as ForumThread[];
         setThreads(all.filter((t) => t.status !== 'pending'));
