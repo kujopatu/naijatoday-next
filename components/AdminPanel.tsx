@@ -178,6 +178,8 @@ export default function AdminPanel() {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [subscriberCount, setSubscriberCount] = useState<number | null>(null);
   const [commentTotal, setCommentTotal] = useState<number>(0);
+  const postsLoadedAtRef = useRef(0);
+  const subscriberCountLoadedAtRef = useRef(0);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<ArticleForm>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -285,7 +287,8 @@ export default function AdminPanel() {
 
   // ---------- Articles ----------
 
-  const loadPosts = async (includeOverviewCounts = activeSection === 'overview') => {
+  const loadPosts = async (includeOverviewCounts = activeSection === 'overview', useCache = false) => {
+    if (useCache && posts.length > 0 && Date.now() - postsLoadedAtRef.current < 60_000) return;
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -297,6 +300,7 @@ export default function AdminPanel() {
         .limit(300);
       if (!error && data) {
         setPosts(data as AdminPostRow[]);
+        postsLoadedAtRef.current = Date.now();
         if (includeOverviewCounts) {
           const { count: visibleCommentCount, error: commentsError } = await supabase
             .from('comments')
@@ -312,19 +316,20 @@ export default function AdminPanel() {
     setLoading(false);
   };
 
-  const loadSubscriberCount = async () => {
+  const loadSubscriberCount = async (useCache = false) => {
+    if (useCache && subscriberCount !== null && Date.now() - subscriberCountLoadedAtRef.current < 600_000) return;
     try {
       const { count, error } = await supabase.from('subscribers').select('*', { count: 'exact', head: true });
-      if (!error) setSubscriberCount(count);
+      if (!error) { setSubscriberCount(count); subscriberCountLoadedAtRef.current = Date.now(); }
     } catch {}
   };
 
   useEffect(() => {
     // Load heavy admin data only for the section that actually needs it.
     if (activeSection === 'overview' || activeSection === 'manage') {
-      loadPosts(activeSection === 'overview');
+      loadPosts(activeSection === 'overview', true);
     }
-    if (isAdmin && activeSection === 'overview') loadSubscriberCount();
+    if (isAdmin && activeSection === 'overview') loadSubscriberCount(true);
     if (activeSection === 'moderators') loadModerators();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection, isAdmin]);
