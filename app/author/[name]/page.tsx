@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import { supabase, PostPreview } from '@/lib/supabase';
 import { getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
@@ -13,10 +14,32 @@ export const revalidate = 600;
 
 const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
+type AuthorProfile = {
+  author_name: string;
+  bio: string | null;
+  avatar_url: string | null;
+  role_title: string | null;
+  updated_at: string | null;
+};
+
+const getAuthorProfile = (author: string) => unstable_cache(
+  async (): Promise<AuthorProfile | null> => {
+    const { data, error } = await supabase
+      .from('author_profiles')
+      .select('author_name,bio,avatar_url,role_title,updated_at')
+      .eq('author_name', author)
+      .maybeSingle();
+    if (error) return null;
+    return data as AuthorProfile | null;
+  },
+  ['naijatoday-author-profile-v1', author],
+  { revalidate: 3600, tags: ['author-profiles'] }
+)();
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { name } = await params;
   const author = decodeURIComponent(name);
-  const { data: profile } = await supabase.from('author_profiles').select('bio, role_title').eq('author_name', author).maybeSingle();
+  const profile = await getAuthorProfile(author);
   return {
     title: `${author} — NaijaToday Author`,
     description: profile?.bio || `Read articles and reporting by ${author} on NaijaToday.`,
@@ -25,9 +48,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AuthorPage({ params }: Props) {
   const author = decodeURIComponent((await params).name);
-  const [{ data }, { data: profile }, headerStats] = await Promise.all([
+  const [{ data }, profile, headerStats] = await Promise.all([
     supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).eq('author', author).order('created_at', { ascending: false }).limit(100),
-    supabase.from('author_profiles').select('author_name,bio,avatar_url,role_title,updated_at').eq('author_name', author).maybeSingle(),
+    getAuthorProfile(author),
     getSiteHeaderStats().catch(() => ({ articleCount: 0, memberCount: null })),
   ]);
   const posts = (data ?? []) as PostPreview[];

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { supabase, Post } from '@/lib/supabase';
+import { supabase, PostPreview } from '@/lib/supabase';
+import { getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 
 // Ported exactly from the original TrendingPage's scoring function:
 // a Reddit-style "hotness" score — engagement weighted, decaying with age.
-function scorePost(p: Post): number {
+function scorePost(p: PostPreview): number {
   const views = typeof p.views === 'number' ? p.views : 0;
   const upvotes = typeof p.upvotes === 'number' ? p.upvotes : 0;
   const comments = typeof p.comments === 'number' ? p.comments : 0;
@@ -25,27 +26,27 @@ function scorePost(p: Post): number {
   return engagement / Math.pow(hoursOld + 2, 1.5);
 }
 
-export default async function TrendingPage() {
-  const { data: posts } = await supabase
-    .from('posts')
-    .select('*')
-    .eq('published', true)
-    .order('created_at', { ascending: false })
-    .limit(300);
+const TRENDING_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
-  const allPosts = posts ?? [];
+export default async function TrendingPage() {
+  const [{ data: posts }, headerStats] = await Promise.all([
+    supabase
+      .from('posts')
+      .select(TRENDING_POST_FIELDS)
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .limit(300),
+    getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
+  ]);
+
+  const allPosts = (posts ?? []) as PostPreview[];
   const scored = allPosts
     .map((p) => ({ post: p, score: scorePost(p) }))
     .sort((a, b) => b.score - a.score);
 
-  const { count: memberCount } = await supabase
-    .from('profiles')
-    .select('*', { count: 'exact', head: true })
-    .eq('role', 'user');
-
   return (
     <>
-      <SiteHeader articleCount={allPosts.length} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount ?? allPosts.length} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
       <CategoryPills />
       <div style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 16px' }}>
