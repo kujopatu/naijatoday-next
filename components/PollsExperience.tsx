@@ -35,9 +35,18 @@ export default function PollsExperience({ featuredOnly = false }: { featuredOnly
   useEffect(() => {
     let live = true;
     (async () => {
-      const { data, error } = await supabase.from('polls')
-        .select('id,post_id,thread_id,question,options,created_at,is_active,is_featured,closes_at')
-        .order('created_at', { ascending: false }).limit(100);
+      const pollQuery = supabase.from('polls')
+        .select('id,post_id,thread_id,question,options,created_at,is_active,is_featured,closes_at');
+      const { data, error } = featuredOnly
+        ? await pollQuery
+            .eq('is_active', true)
+            .or(`closes_at.is.null,closes_at.gt.${new Date().toISOString()}`)
+            .order('is_featured', { ascending: false })
+            .order('created_at', { ascending: false })
+            .limit(1)
+        : await pollQuery
+            .order('created_at', { ascending: false })
+            .limit(100);
       if (error || !data || !live) { setLoading(false); return; }
       const postIds = data.map(p => p.post_id).filter(Boolean) as string[];
       const titles: Record<string, string> = {};
