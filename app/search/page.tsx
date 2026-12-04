@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import Link from 'next/link';
 import { supabase, PostPreview } from '@/lib/supabase';
 import { getSiteHeaderStats } from '@/lib/siteData';
@@ -16,6 +17,29 @@ type Props = {
 const PAGE_SIZE = 20;
 const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 const QUICK_CATEGORIES = ['National', 'Politics', 'Business', 'Economy', 'Entertainment', 'Sports', 'Technology', 'Jobs', 'Education'];
+
+const getCachedSearchResults = (mode: 'tag' | 'query', term: string, page: number) => unstable_cache(
+  async () => {
+    let request = supabase
+      .from('posts')
+      .select(FEED_POST_FIELDS, { count: 'exact' })
+      .eq('published', true);
+    if (mode === 'tag') {
+      request = request.contains('tags', [term]);
+    } else {
+      const escaped = term.replace(/[%_]/g, '\\const QUICK_CATEGORIES = ['National', 'Politics', 'Business', 'Economy', 'Entertainment', 'Sports', 'Technology', 'Jobs', 'Education'];
+');
+      request = request.or(`title.ilike.%${escaped}%,excerpt.ilike.%${escaped}%,category.ilike.%${escaped}%,author.ilike.%${escaped}%`);
+    }
+    const { data, count, error } = await request
+      .order('created_at', { ascending: false })
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    if (error) return { data: [] as PostPreview[], count: 0 };
+    return { data: (data ?? []) as PostPreview[], count: count ?? 0 };
+  },
+  ['naijatoday-search-results-v1', mode, term.toLowerCase(), String(page)],
+  { revalidate: 300, tags: ['published-posts', 'search-results'] }
+)();
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { q, tag } = await searchParams;
@@ -35,26 +59,13 @@ export default async function SearchPage({ searchParams }: Props) {
   let resultCount = 0;
 
   if (tagQuery) {
-    const { data, count } = await supabase
-      .from('posts')
-      .select(FEED_POST_FIELDS, { count: 'exact' })
-      .eq('published', true)
-      .contains('tags', [tagQuery])
-      .order('created_at', { ascending: false })
-      .range(start, start + PAGE_SIZE - 1);
-    results = (data ?? []) as PostPreview[];
-    resultCount = count ?? 0;
+    const cached = await getCachedSearchResults('tag', tagQuery, currentPage);
+    results = cached.data;
+    resultCount = cached.count;
   } else if (query.length > 1) {
-    const escaped = query.replace(/[%_]/g, '\\$&');
-    const { data, count } = await supabase
-      .from('posts')
-      .select(FEED_POST_FIELDS, { count: 'exact' })
-      .eq('published', true)
-      .or(`title.ilike.%${escaped}%,excerpt.ilike.%${escaped}%,category.ilike.%${escaped}%,author.ilike.%${escaped}%`)
-      .order('created_at', { ascending: false })
-      .range(start, start + PAGE_SIZE - 1);
-    results = (data ?? []) as PostPreview[];
-    resultCount = count ?? 0;
+    const cached = await getCachedSearchResults('query', query, currentPage);
+    results = cached.data;
+    resultCount = cached.count;
   }
 
   const headerStats = await getSiteHeaderStats().catch(() => ({ articleCount: 0, memberCount: null }));
