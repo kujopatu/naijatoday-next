@@ -131,7 +131,7 @@ async function findExistingTarget(db: ReturnType<typeof dbClient>, destination: 
 export async function GET(request: NextRequest) {
   if (!(await isAdmin(request))) return NextResponse.json({ error: 'Admin access required.' }, { status: 403 });
   const db = dbClient();
-  const { data, error } = await db.from('ai_newsroom_distributions').select('*, ai_newsroom_items(source_title,source_name,source_url)').order('created_at', { ascending: false }).limit(50);
+  const { data, error } = await db.from('ai_newsroom_distributions').select('id,item_id,destination,status,confidence,reason,payload,ai_newsroom_items(source_title,source_name,source_url)').order('created_at', { ascending: false }).limit(50);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ distributions: data || [] });
 }
@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const db = dbClient();
     if (body.action === 'classify') {
-      const { data: item, error } = await db.from('ai_newsroom_items').select('*').eq('id', body.item_id).single();
+      const { data: item, error } = await db.from('ai_newsroom_items').select('source_title,source_name,source_url,source_summary,generated_title,generated_excerpt').eq('id', body.item_id).single();
       if (error || !item) return NextResponse.json({ error: 'Newsroom story not found.' }, { status: 404 });
       const result = await classify(item);
       return NextResponse.json({ classification: result });
@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
       const { data, error } = await db.from('ai_newsroom_distributions').upsert({
         item_id: itemId, destination, payload, confidence: Math.max(0, Math.min(100, Number(body.confidence) || 0)),
         reason: safeText(body.reason, 800), status: 'pending',
-      }, { onConflict: 'item_id,destination' }).select('*').single();
+      }, { onConflict: 'item_id,destination' }).select('id').single();
       if (error) throw error;
       return NextResponse.json({ distribution: data });
     }
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
       const id = safeText(body.id, 50);
       const decision = body.decision === 'approve' ? 'approve' : body.decision === 'reject' ? 'reject' : '';
       if (!id || !decision) return NextResponse.json({ error: 'Invalid review action.' }, { status: 400 });
-      const { data: record, error } = await db.from('ai_newsroom_distributions').select('*').eq('id', id).eq('status', 'pending').single();
+      const { data: record, error } = await db.from('ai_newsroom_distributions').select('id,item_id,destination,status,payload').eq('id', id).eq('status', 'pending').single();
       if (error || !record) return NextResponse.json({ error: 'Pending distribution not found.' }, { status: 404 });
       if (decision === 'reject') {
         const { error: updateError } = await db.from('ai_newsroom_distributions').update({ status: 'rejected', reviewed_at: new Date().toISOString() }).eq('id', id);
