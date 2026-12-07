@@ -63,6 +63,14 @@ async function publishFacebookQueue(supabase: any) {
   }
 
   const graphVersion = process.env.META_GRAPH_API_VERSION || 'v27.0';
+  // Space Page posts out so a backlog cannot publish as a burst. The 4-hour
+  // global cooldown allows up to six planned link posts per day.
+  const { data: latestPublished } = await supabase.from('facebook_publish_queue')
+    .select('published_at').eq('status', 'published').not('published_at', 'is', null)
+    .order('published_at', { ascending: false }).limit(1).maybeSingle();
+  if (latestPublished?.published_at && Date.now() - new Date(latestPublished.published_at).getTime() < 4 * 60 * 60 * 1000) {
+    return { published: 0, failed: 0, skipped: true };
+  }
   const staleProcessingBefore = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   await supabase.from('facebook_publish_queue').update({ status: 'pending' })
     .eq('status', 'processing').or('last_attempt_at.is.null,last_attempt_at.lt.' + staleProcessingBefore);
@@ -71,7 +79,7 @@ async function publishFacebookQueue(supabase: any) {
     .select('id,content_type,content_id,attempts,last_attempt_at')
     .eq('status', 'pending')
     .order('created_at', { ascending: true })
-    .limit(25);
+    .limit(1);
 
   if (queueError) {
     console.error('Could not load Facebook publishing queue:', queueError.message);
