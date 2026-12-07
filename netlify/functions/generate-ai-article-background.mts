@@ -124,7 +124,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantial, in-depth article targeting 1,200-1,600 words; write up to 1,800 words when the verified material supports it. The absolute minimum is 600 words, and any output of 600 words or more must be accepted. Do not treat 600 words as a target. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 600-word article, explicitly say so in the content and do not invent details; the editor can add further research.',
+    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantial, in-depth article targeting 1,200-1,600 words; write up to 1,800 words when the verified material supports it. The minimum is 600 words, not a target. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 600-word article, return a concise editor note instead of manufacturing length; the editor must obtain more reporting before publication.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -161,8 +161,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   let words = wordCount(content);
 
   // Keep full-article generation to one provider call for faster, more reliable completion.
+  const h2Count = (content.match(/<h2\\b/gi) || []).length;
   if (words < 600) {
-    throw new Error('The AI returned only ' + words + ' words. The minimum for a full article is 600 words. The source may need more verified material; please retry with a fuller source.');
+    throw new Error('The AI returned only ' + words + ' words. Full articles need at least 600 substantive words; add verified source material before retrying.');
+  }
+  if (h2Count < 3) {
+    throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections; retry generation.');
   }
   return {
     generated_title: String(parsed.title).slice(0, 240),
