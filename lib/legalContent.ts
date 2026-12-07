@@ -15,15 +15,15 @@ export const PRIVACY: [string, string][] = [
  ],
  [
   "4. Google AdSense & Third-Party Advertising",
-  "NaijaToday is not currently displaying Google AdSense advertisements. Google AdSense and other advertising-network scripts are disabled on the site. If advertising is approved and deliberately enabled in future, we will update this policy and apply any required consent controls before those technologies are activated. For information about Google's data practices, visit https://policies.google.com/technologies/partner-sites. You can manage Google advertising settings at https://adssettings.google.com."
+  "Google AdSense is not currently enabled. Monetag advertising technologies, including push and in-page push formats, are enabled only after a visitor accepts optional tools through the cookie banner. These technologies may use cookies or similar storage and may process device, browser and usage information to deliver and measure advertising. Visitors can decline optional tools or change their choice through Cookie Settings. For information about Google's data practices, visit https://policies.google.com/technologies/partner-sites. You can manage Google advertising settings at https://adssettings.google.com."
  ],
  [
   "5. Cookies Policy",
-  "We use essential storage for functions such as authentication, security and saved preferences. Optional analytics and social-media measurement tools, including Google Analytics and the Meta Pixel, load only if you accept optional cookies through the cookie banner. Advertising scripts are currently disabled. You can decline optional cookies or change your choice later using Cookie Settings in the site footer. Browser controls may also be used to manage or clear stored data."
+  "We use essential storage for functions such as authentication, security and saved preferences. Optional analytics and social-media measurement tools, including Google Analytics and the Meta Pixel, and Monetag advertising technologies load only if you accept optional tools through the cookie banner. Monetag may use cookies or similar technologies for advertising delivery and measurement. You can decline optional tools or change your choice later using Cookie Settings in the site footer. Browser controls may also be used to manage or clear stored data."
  ],
  [
   "6. Data Sharing & Third-Party Services",
-  "We do not sell or rent your personal information. We use service providers for website hosting, data storage, authentication and site operations. If you accept optional cookies, Google Analytics and the Meta Pixel may process technical and usage information under their respective privacy terms. Advertising-network scripts are currently disabled. Please review the providers' published privacy information for details of their processing."
+  "We do not sell or rent your personal information. We use service providers for website hosting, data storage, authentication and site operations. If you accept optional tools, Google Analytics and the Meta Pixel may process technical and usage information, and Monetag may process information needed to deliver and measure advertising, under their respective privacy terms. Please review the providers' published privacy information for details of their processing."
  ],
  [
   "7. Data Retention",
@@ -107,7 +107,7 @@ export const DISCLAIMER: [string, string][] = [
  ],
  [
   "4. Advertising",
-  "Any sponsored placement or third-party advertisement, if introduced, does not constitute an endorsement by NaijaToday. NaijaToday is not currently displaying Google AdSense advertisements."
+  "Any sponsored placement or third-party advertisement, if introduced, does not constitute an endorsement by NaijaToday. Google AdSense is not currently enabled. Monetag advertisements may be displayed to visitors who accept optional tools."
  ],
  [
   "5. Contact",
@@ -220,4 +220,4 @@ export const ABOUT_TEAM: [string, string, string, string][] = [
  ]
 ];
 export const ABOUT_POLICY_INTRO = "NaijaToday aims to apply clear editorial standards to its reporting and publishing. The principles below describe the standards the publication works towards and the process readers can use to raise concerns:";
-export const ABOUT_ADVERTISE = "For advertising or partnership enquiries, contact us by email. NaijaToday is not currently displaying Google AdSense advertisements, and advertising-network scripts are disabled. Any paid placement introduced in future will be clearly labelled.";
+export const ABOUT_ADVERTISE = "For advertising or partnership enquiries, contact us by email. Google AdSense is not currently enabled. Monetag advertising technologies are enabled only after visitors accept optional tools. Any direct paid placement or sponsored editorial material will be clearly labelled.";
