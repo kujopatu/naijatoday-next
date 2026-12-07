@@ -1090,16 +1090,29 @@ export default function AdminPanel() {
                 ['Facebook published', activityStats.facebookPublished, '✓'],
                 ['Facebook failed', activityStats.facebookFailed, '⚠️'],
               ] as [string, number, string][]).map(([label, count, icon]) => (
-                <div key={label} style={{ padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: darkMode ? '#111827' : '#f7f9fc' }}>
+                <button key={label} type="button"
+                  onClick={() => {
+                    if (label === 'Scheduled articles') {
+                      document.getElementById('scheduled-articles-queue')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    } else {
+                      const nextStatus = label === 'Facebook waiting' ? 'pending' : label === 'Facebook processing' ? 'processing' : label === 'Facebook published' ? 'published' : 'failed';
+                      setFacebookQueueStatus(nextStatus);
+                      setFacebookQueueSearch('');
+                      document.getElementById('facebook-publishing-queue')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                  }}
+                  aria-label={`View ${label} queue records`}
+                  style={{ textAlign: 'left', padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: darkMode ? '#111827' : '#f7f9fc', color: text, cursor: 'pointer', transition: 'border-color .15s, transform .15s' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{icon}</span><strong style={{ color: label.includes('failed') && count > 0 ? '#d04438' : text, fontSize: 23 }}>{count}</strong></div>
                   <div style={{ color: muted, fontSize: 11, marginTop: 7 }}>{label}</div>
-                </div>
+                  <div style={{ color: muted, fontSize: 9, marginTop: 5 }}>View records ↘</div>
+                </button>
               ))}
             </div>
             <div style={{ color: muted, fontSize: 11, marginTop: 12 }}>The scheduled publisher checks every five minutes. This screen refreshes on demand and does not run background polling.</div>
           </div>
 
-          <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
+          <div id="scheduled-articles-queue" style={{ scrollMarginTop: 24, background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: text, marginBottom: 12 }}>🗓️ Upcoming scheduled articles</div>
             {scheduledEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>There are no articles currently waiting for scheduled publication.</div> : (
               <div style={{ display: 'grid', gap: 0 }}>
@@ -1116,7 +1129,7 @@ export default function AdminPanel() {
             )}
           </div>
 
-          <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
+          <div id="facebook-publishing-queue" style={{ scrollMarginTop: 24, background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
               <div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: text }}>📬 Facebook Publishing Queue</div>
