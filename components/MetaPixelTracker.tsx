@@ -8,7 +8,7 @@ export default function MetaPixelTracker() {
   const [consent, setConsent] = useState(false);
   useEffect(() => {
     const readConsent = () => {
-      try { setConsent(localStorage.getItem('naija_cookie_consent') === 'accepted'); }
+      try { setConsent(localStorage.getItem('naija_cookie_consent_v2') === 'accepted'); }
       catch { setConsent(false); }
     };
     readConsent();
