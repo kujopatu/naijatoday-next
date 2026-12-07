@@ -16,7 +16,10 @@ export async function GET() {
     const { data } = await supabase
       .from('posts').select('id, title, category, created_at, published_at')
       .eq('published', true)
-      .or(`published_at.gte.${since},and(published_at.is.null,created_at.gte.${since})`)
+      // Use creation time as the conservative publication-window guard. The
+      // published_at field can be refreshed when legacy drafts are republished.
+      // This prevents old articles from re-entering Google's 48-hour News window.
+      .gte('created_at', since)
       .order('created_at', { ascending: false }).limit(1000);
     posts = data ?? [];
   } catch { /* serve an empty, valid sitemap */ }
