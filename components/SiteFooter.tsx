@@ -11,8 +11,7 @@ import { useAuth } from './AuthProvider';
 // Categories with published stories; Nigeria-labelled legacy posts live under National.
 const FOOTER_CATS = [
   'Business', 'Lifestyle', 'Politics', 'Education', 'National', 'Jobs',
-  'Sports', 'Music', 'Relationship', 'Religion', 'Technology', 'Celebrity',
-  'Crime & Security', 'Entertainment', 'International', 'Scholarships',
+  'Sports', 'Music', 'Relationship', 'Religion', 'Technology',
 ];
 const mail = (subject: string) => `mailto:kujopatu@gmail.com?subject=${encodeURIComponent(subject)}`;
 

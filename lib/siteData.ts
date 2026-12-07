@@ -40,8 +40,14 @@ export const getPublishedCategoryNames = unstable_cache(
       .limit(500);
 
     if (error) throw new Error(`Could not load published categories: ${error.message}`);
-    const available = new Set((data ?? []).map((row) => normalizeCategory(row.category, '')).filter(Boolean));
-    return CATEGORIES.filter((category) => available.has(category.name)).map((category) => category.name);
+    const counts = new Map<string, number>();
+    for (const row of data ?? []) {
+      const name = normalizeCategory(row.category, '');
+      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    // Avoid thin archive links in primary navigation until a category has
+    // enough published material to provide a useful browsing experience.
+    return CATEGORIES.filter((category) => (counts.get(category.name) ?? 0) >= 3).map((category) => category.name);
   },
   ['naijatoday-published-category-names-v1'],
   { revalidate: 3600, tags: ['published-category-names'] }
