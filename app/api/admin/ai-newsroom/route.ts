@@ -224,7 +224,9 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
       cleanedContent = safeHtml(String(parsed.content_html));
       generatedWords = countWords(cleanedContent);
     }
-    if (generatedWords < 600) throw new Error('The AI returned ' + generatedWords + ' words after one expansion attempt. A full article must contain at least 600 words. The source may need more verified material before it can be responsibly expanded.');
+    if (generatedWords < 600) throw new Error('The AI returned ' + generatedWords + ' words after one expansion attempt. Add verified source material before retrying.');
+    const h2Count = (cleanedContent.match(/<h2\\b/gi) || []).length;
+    if (h2Count < 3) throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections.');
   }
   return {
     title: String(parsed.title).slice(0, 240),
@@ -406,7 +408,9 @@ export async function POST(request: NextRequest) {
       const articleContent = safeHtml(String(body.content || item.generated_content));
       const format = body.format === 'article' ? 'article' : 'news';
       const articleWords = articleContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-      if (format === 'article' && articleWords < 600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full articles must contain at least 600 words. Expand the draft before saving, or select News brief.' }, { status: 400 });
+      if (format === 'article' && articleWords < 600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full articles must contain at least 600 substantive words. Expand the draft before saving, or select News brief.' }, { status: 400 });
+      const articleH2Count = (articleContent.match(/<h2\\b/gi) || []).length;
+      if (format === 'article' && articleH2Count < 3) return NextResponse.json({ error: 'This article has only ' + articleH2Count + ' H2 sections. Add at least 3 useful, distinct sections before saving it as a full article.' }, { status: 400 });
       const category = normalizeCategory(String(body.category || item.generated_category || 'National'));
       if (!title || !excerpt || !articleContent) return NextResponse.json({ error: 'Headline, summary and article body are required.' }, { status: 400 });
       const image = typeof body.image_url === 'string' && /^https:\/\/res\.cloudinary\.com\//.test(body.image_url) ? body.image_url : (item.generated_image_url || '📰');
