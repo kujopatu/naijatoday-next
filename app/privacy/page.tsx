@@ -9,7 +9,7 @@ export const revalidate = 86400;
 export default function Page() {
   return (
     <PageShell>
-      <LegalDoc icon="🔒" title="Privacy Policy" intro="This policy explains how NaijaToday Media collects, uses, and protects your personal information. We comply with the Nigerian Data Protection Act (NDPA) and applicable international standards including GDPR." sections={PRIVACY} />
+      <LegalDoc icon="🔒" title="Privacy Policy" intro="This policy explains how NaijaToday collects, uses, and protects personal information. We aim to handle personal information responsibly and in line with applicable Nigerian data-protection requirements." sections={PRIVACY} />
     </PageShell>
   );
 }
