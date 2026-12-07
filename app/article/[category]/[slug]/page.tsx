@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getPostBySlug } from '@/lib/posts';
 import { getRecentPublishedPosts, getSiteHeaderStats } from '@/lib/siteData';
