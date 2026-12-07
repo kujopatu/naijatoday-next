@@ -54,7 +54,7 @@ function plainText(value: string | null | undefined) {
     .replace(/\s+/g, ' ').trim();
 }
 
-async function publishFacebookQueue(supabase: any) {
+export async function publishFacebookQueue(supabase: any) {
   const pageId = process.env.META_PAGE_ID;
   const pageToken = process.env.META_PAGE_ACCESS_TOKEN;
   if (!pageId || !pageToken) {
@@ -63,6 +63,56 @@ async function publishFacebookQueue(supabase: any) {
   }
 
   const graphVersion = process.env.META_GRAPH_API_VERSION || 'v27.0';
+
+  // Validate the Page token before touching queued items. An expired token
+  // pauses Facebook distribution without consuming attempts or affecting articles.
+  try {
+    const validationResponse = await fetch(
+      'https://graph.facebook.com/' + graphVersion + '/me?fields=id&access_token=' + encodeURIComponent(pageToken),
+      { signal: AbortSignal.timeout(15000) },
+    );
+    const validation = await validationResponse.json().catch(() => ({})) as {
+      id?: string;
+      error?: { message?: string; code?: number; type?: string; error_subcode?: number };
+    };
+    if (!validationResponse.ok || validation.error || !validation.id) {
+      const metaError = validation.error;
+      const detail = [
+        metaError?.message || 'Could not validate the Facebook Page access token',
+        'HTTP ' + validationResponse.status,
+        metaError?.type ? 'type ' + metaError.type : '',
+        metaError?.code != null ? 'code ' + metaError.code : '',
+        metaError?.error_subcode != null ? 'subcode ' + metaError.error_subcode : '',
+      ].filter(Boolean).join(' · ');
+      await recordPublishingEvent(supabase, 'facebook_token_validation_failed', detail, true);
+      console.warn('Facebook queue paused until the Page token is valid:', detail);
+      return { published: 0, failed: 0, skipped: true };
+    }
+    if (String(validation.id) !== String(pageId)) {
+      const detail = 'The configured Facebook token belongs to a different Page/account than META_PAGE_ID.';
+      await recordPublishingEvent(supabase, 'facebook_token_page_mismatch', detail, true);
+      console.warn(detail);
+      return { published: 0, failed: 0, skipped: true };
+    }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'Unknown Facebook token validation error.';
+    await recordPublishingEvent(supabase, 'facebook_token_validation_unavailable', detail, true);
+    console.warn('Facebook queue paused because token validation could not complete:', detail);
+    return { published: 0, failed: 0, skipped: true };
+  }
+
+  // Once a valid token is restored, automatically return only token-expired
+  // failures to the queue. Other failed items still require admin review.
+  const { error: restoreError } = await supabase.from('facebook_publish_queue')
+    .update({ status: 'pending', attempts: 0, last_attempt_at: null, last_error: null })
+    .eq('status', 'failed')
+    .is('facebook_post_id', null)
+    .ilike('last_error', '%code 190%');
+  if (restoreError) {
+    console.error('Could not restore Facebook items that failed only because of an expired token:', restoreError.message);
+    await recordPublishingEvent(supabase, 'facebook_expired_token_items_restore_failed', restoreError.message, true);
+  }
+
   // Publishing guardrails: minimum 15-minute spacing, at most 4 posts in
   // any rolling hour, and at most 20 posts in any rolling 24-hour period.
   const nowMs = Date.now();
@@ -278,13 +328,7 @@ export default async function publishScheduledArticles() {
   console.log(`Published ${publishedCount} scheduled NaijaToday article(s).`);
   if (publishedCount > 0) await recordPublishingEvent(supabase, 'scheduled_articles_published', `Published ${publishedCount} article(s): ${(data || []).map((row: { title?: string }) => row.title || 'Untitled').join('; ').slice(0, 1500)}`);
 
-  const facebook = await publishFacebookQueue(supabase);
-  return new Response(JSON.stringify({
-    published: publishedCount,
-    facebook_published: facebook.published,
-    facebook_failed: facebook.failed,
-    facebook_skipped: facebook.skipped,
-  }), {
+  return new Response(JSON.stringify({ published: publishedCount }), {
     headers: { 'Content-Type': 'application/json' },
   });
 }
