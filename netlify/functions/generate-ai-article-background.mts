@@ -200,9 +200,55 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     words = wordCount(content);
   }
 
-  const h2Count = (content.match(/<h2\b/gi) || []).length;
+  // If the first expansion is still short, make one final focused continuation request.
+  // Only append genuinely new, source-supported material; never lower the quality threshold.
   if (words < 600) {
-    throw new Error('The AI returned only ' + words + ' words after one expansion attempt. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
+    const continuationPrompt = [
+      'The current article is still below the 600-word minimum. Add only NEW, non-repetitive, source-supported material that can responsibly complete it.',
+      'Return ONLY valid JSON with keys: additional_html, insufficient_material, editor_note.',
+      'If the supplied evidence supports further reporting, provide 200-350 words of genuinely useful new paragraphs and, where appropriate, new H2/H3 sections. Do not rewrite or repeat the existing article.',
+      'Use only the verified source material and facts already present in the draft. Do not invent quotes, numbers, names, dates, locations, official statements, causes, motives, or details of events. Do not speculate.',
+      'If the evidence cannot responsibly support at least 200 additional words, set insufficient_material to true, provide an empty additional_html string, and explain what verified reporting is missing in editor_note.',
+      'Headline: ' + String(item.source_title || ''),
+      'Publisher: ' + String(item.source_name || ''),
+      'Verified source material: ' + (verifiedSourceMaterial || 'No additional publisher material was retrievable.'),
+      'Current draft (' + words + ' words):',
+      content,
+    ].join('\\n');
+    const continuationPayload = await callGemini(key, model, {
+      systemInstruction: { parts: [{ text: 'You are a careful Nigerian newsroom editor. Add only verifiable, genuinely new reporting context. Never pad or fabricate.' }] },
+      contents: [{ role: 'user', parts: [{ text: continuationPrompt }] }],
+      generationConfig: { temperature: 0.2, responseMimeType: 'application/json', maxOutputTokens: 4096 },
+    }, async ({ model: retryModel, attempt, message, delayMs }) => {
+      const { data: current } = await db.from('ai_newsroom_items')
+        .select('generation_retry_count').eq('id', String(item.id)).single();
+      const retryCount = Number(current?.generation_retry_count || 0) + 1;
+      const { error } = await db.from('ai_newsroom_items').update({
+        generation_retry_count: retryCount,
+        generation_error: `Temporary Gemini issue during final article completion on ${retryModel} (retry ${attempt}/3). Retrying in ${Math.ceil(delayMs / 1000)} seconds. Latest error: ${message.slice(0, 500)}`,
+        updated_at: new Date().toISOString(),
+      }).eq('id', String(item.id));
+      if (error) console.error('Could not record Gemini completion retry status:', error.message);
+      console.warn(`Gemini final completion retry; model=${retryModel}, retry=${retryCount}, delayMs=${delayMs}`);
+    });
+    const continuationText = continuationPayload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
+    if (!continuationText) throw new Error('Gemini returned an empty response while completing the short article.');
+    const continuation = parseGeminiJson(continuationText, 'article completion');
+    if (continuation.insufficient_material === true) {
+      throw new Error('The available verified reporting is insufficient for a responsible full article. ' + String(continuation.editor_note || 'Obtain more verified source material before retrying.').slice(0, 400));
+    }
+    const additional = safeHtml(String(continuation.additional_html || ''));
+    const additionalWords = wordCount(additional);
+    if (additionalWords < 120) {
+      throw new Error('The AI could not add enough distinct, source-supported material to complete the full article. Obtain more verified reporting before retrying.');
+    }
+    content = content + '\\n' + additional;
+    words = wordCount(content);
+  }
+
+  const h2Count = (content.match(/<h2\\b/gi) || []).length;
+  if (words < 600) {
+    throw new Error('The AI returned only ' + words + ' words after two expansion attempts. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
   }
   if (h2Count < 3) {
     throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections; retry generation.');
