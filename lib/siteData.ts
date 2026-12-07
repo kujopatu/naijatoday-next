@@ -53,8 +53,9 @@ export const getPublishedCategoryNames = unstable_cache(
   { revalidate: 3600, tags: ['published-category-names'] }
 );
 
-// One shared recent-story list supports related-story ranking on every article.
-// Fetch one extra row so excluding the current article still leaves 60 candidates.
+// One shared published-story list supports relevant internal links on every article.
+// Fetch one extra row so excluding the current article still leaves all 113
+// currently published stories available as candidates for related-story ranking.
 export const getRecentPublishedPosts = unstable_cache(
   async (): Promise<RecentPost[]> => {
     const { data, error } = await supabase
@@ -62,7 +63,7 @@ export const getRecentPublishedPosts = unstable_cache(
       .select('id,title,category,tags,image')
       .eq('published', true)
       .order('created_at', { ascending: false })
-      .limit(61);
+      .limit(114);
 
     if (error) throw new Error(`Could not load recent articles: ${error.message}`);
     return (data ?? []) as RecentPost[];
