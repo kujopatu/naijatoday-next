@@ -104,6 +104,20 @@ export default function AINewsroomStudio() {
     finally { setBusy(null); }
   };
 
+  const resetFailedGenerations = async () => {
+    const failedCount = stories.filter(story => story.status === 'generation_failed' && !story.post_id).length;
+    if (!failedCount) { showToast('There are no failed generations to reset.'); return; }
+    if (!window.confirm(`Reset all ${failedCount} failed generation(s) to the retryable queue? Existing generated content and saved articles will not be changed.`)) return;
+    setBusy('reset-failed');
+    try {
+      const result = await api({ action: 'reset_failed_generations' }, 'POST');
+      showToast(`${result.reset || 0} failed generation(s) reset. Select Full article and retry each story when ready.`);
+      await load();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not reset failed generations.');
+    } finally { setBusy(null); }
+  };
+
   const fetchFeed = async (source: Source) => {
     setBusy(source.id);
     try {
@@ -292,7 +306,14 @@ export default function AINewsroomStudio() {
       </div>
     </div>
 
-    <div style={{ fontWeight: 800, color: text, marginBottom: 8 }}>2. Story discovery & generation</div>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+      <div style={{ fontWeight: 800, color: text }}>2. Story discovery & generation</div>
+      {stories.some(story => story.status === 'generation_failed' && !story.post_id) && <button
+        disabled={busy === 'reset-failed'}
+        style={{ ...button, color: G.gold, borderColor: G.gold, opacity: busy === 'reset-failed' ? .6 : 1 }}
+        onClick={() => void resetFailedGenerations()}
+      >{busy === 'reset-failed' ? 'Resetting…' : `↻ Reset failed (${stories.filter(story => story.status === 'generation_failed' && !story.post_id).length})`}</button>}
+    </div>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, padding: 11, border: `1px solid ${border}`, borderRadius: 9 }}>
       <div style={{ flex: 1, minWidth: 190 }}><div style={{ fontSize: 12, fontWeight: 800, color: text }}>Generation format</div><div style={{ fontSize: 10, color: muted, marginTop: 3 }}>Choose a short news report or a full article.</div></div>
       <select value={articleFormat} onChange={e => setArticleFormat(e.target.value === 'article' ? 'article' : 'news')} style={{ ...input, width: 'auto', minWidth: 190 }}><option value="news">News brief (350–600 words)</option><option value="article">Full article (minimum 600 words)</option></select>
