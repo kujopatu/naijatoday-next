@@ -31,10 +31,10 @@ export default function LegalDoc({ icon, title, intro, sections, showDate = true
         ))}
         <div style={{ background: D ? '#111520' : '#f5f7fa', borderRadius: 10, padding: 20, marginTop: 8 }}>
           <p style={{ fontSize: 13, color: muted, margin: 0 }}>
-            <strong style={{ color: text }}>NaijaToday Media Limited</strong> · Ikotun, Lagos, Nigeria · <span style={{ color: G.green }}>kujopatu@gmail.com</span>
+            <strong style={{ color: text }}>NaijaToday</strong> · Ikotun, Lagos, Nigeria · <span style={{ color: G.green }}>kujopatu@gmail.com</span>
           </p>
         </div>
-        <p style={{ fontSize: 12, color: muted, marginTop: 20, marginBottom: 0 }}>© 2026 NaijaToday Media Limited. All rights reserved.</p>
+        <p style={{ fontSize: 12, color: muted, marginTop: 20, marginBottom: 0 }}>© 2026 NaijaToday. All rights reserved.</p>
       </div>
     </div>
   );
