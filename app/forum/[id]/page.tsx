@@ -40,9 +40,33 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const thread = await getThread(id);
   if (!thread) return {};
+  const title = thread.title?.trim() || 'Forum discussion';
+  const description = (thread.preview || thread.body || 'Join the conversation on NaijaToday Forum.')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+  const url = `https://naijatodayblog.com.ng/forum/${id}`;
+  const image = `https://naijatodayblog.com.ng/forum/${id}/opengraph-image`;
+
   return {
-    title: `${thread.title} — NaijaToday Forum`,
-    description: thread.preview ?? thread.body?.slice(0, 150),
+    title: `${title} — NaijaToday Forum`,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: 'article',
+      siteName: 'NaijaToday',
+      title,
+      description,
+      url,
+      images: [{ url: image, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [image],
+    },
   };
 }
 
