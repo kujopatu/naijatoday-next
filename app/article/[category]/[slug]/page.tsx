@@ -58,6 +58,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const duplicateArticleRedirects: Record<string, string> = {
+  // Correct the legacy Forum URL after reclassifying this political report.
+  d4e335: '/article/politics/2027-presidency-why-opposition-coalition-is-withholding-consensus-candidates-identity-baba-ahmed-d4e335',
   // Older duplicate records now point to the retained canonical article.
   ecd5f4: '/article/sports/spain-storm-into-the-world-cup-final-how-they-silenced-france-and-who-they-face-next-27a2bb',
   '9dac17': '/article/lifestyle/10-things-nigerians-do-abroad-that-they-would-never-do-back-home-569c64',
