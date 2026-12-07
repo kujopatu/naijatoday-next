@@ -161,7 +161,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   let words = wordCount(content);
 
   // Keep full-article generation to one provider call for faster, more reliable completion.
-  const h2Count = (content.match(/<h2\\b/gi) || []).length;
+  const h2Count = (content.match(/<h2\b/gi) || []).length;
   if (words < 600) {
     throw new Error('The AI returned only ' + words + ' words. Full articles need at least 600 substantive words; add verified source material before retrying.');
   }
