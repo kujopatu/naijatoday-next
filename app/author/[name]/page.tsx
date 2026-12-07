@@ -48,8 +48,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AuthorPage({ params }: Props) {
   const author = decodeURIComponent((await params).name);
-  const [{ data }, profile, headerStats] = await Promise.all([
-    supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).eq('author', author).order('created_at', { ascending: false }).limit(100),
+  const [{ data, count }, profile, headerStats] = await Promise.all([
+    supabase.from('posts').select(FEED_POST_FIELDS, { count: 'exact' }).eq('published', true).eq('author', author).order('created_at', { ascending: false }).limit(100),
     getAuthorProfile(author),
     getSiteHeaderStats().catch(() => ({ articleCount: 0, memberCount: null })),
   ]);
@@ -102,7 +102,7 @@ export default async function AuthorPage({ params }: Props) {
         </section>
 
         <div style={{ display: 'flex', gap: 10, marginBottom: 28, flexWrap: 'wrap' }}>
-          {stat(posts.length, 'Articles')}
+          {stat(count ?? posts.length, 'Articles')}
           {stat(views, 'Article Views')}
           {stat(ups, 'Upvotes')}
         </div>
@@ -112,7 +112,7 @@ export default async function AuthorPage({ params }: Props) {
             <div style={{ fontSize: 19, fontWeight: 800, fontFamily: 'Georgia,serif' }}>Latest by {author}</div>
             <div style={{ fontSize: 11, opacity: .65, marginTop: 3 }}>Published articles and reporting</div>
           </div>
-          <span style={{ fontSize: 11, opacity: .65 }}>{posts.length} {posts.length === 1 ? 'story' : 'stories'}</span>
+          <span style={{ fontSize: 11, opacity: .65 }}>{count !== null && count > posts.length ? `Showing latest ${posts.length} of ${count} stories` : `${posts.length} ${posts.length === 1 ? 'story' : 'stories'}`}</span>
         </div>
         {posts.length === 0
           ? <div style={{ textAlign: 'center', padding: 42, border: '1px dashed rgba(128,128,128,.35)', borderRadius: 12, opacity: .7 }}>No published articles yet.</div>
