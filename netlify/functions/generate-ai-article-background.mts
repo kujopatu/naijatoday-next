@@ -133,7 +133,8 @@ function feedField(block: string, name: string) {
   const match = block.match(new RegExp('<' + name + '\\b[^>]*>([\\s\\S]*?)<\\/' + name + '>', 'i'));
   if (match) return decodeFeedText(match[1]);
   if (name === 'link') {
-        const atom = block.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i);
+            const atomMatch = block.match(new RegExp('<link\\\\b[^>]*href=["\\\\']([^"\\\\']+)["\\\\'][^>]*>', 'i'));
+    const atom = atomMatch?.[1] || '';
     return atom?.[1] || '';
   }
   return '';
@@ -170,7 +171,7 @@ async function fetchRelatedSourceMaterial(item: Record<string, unknown>, db: any
         });
         if (!response.ok) continue;
         const xml = (await response.text()).slice(0, 500000);
-        const blocks = [...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)].slice(0, 35);
+                const blocks = [...xml.matchAll(new RegExp('<(item|entry)\\\\b[^>]*>([\\\\s\\\\S]*?)<\\\\/\\\\1>', 'gi'))].slice(0, 35);
         for (const match of blocks) {
           const block = match[2];
           const title = feedField(block, 'title');
