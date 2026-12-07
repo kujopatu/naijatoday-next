@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-// Netlify runs this every five minutes. Add SUPABASE_SERVICE_ROLE_KEY
-// and the META_PAGE_* credentials to Netlify environment variables.
+// Netlify runs scheduled article publication every five minutes.
+// Facebook distribution is handled by publish-facebook-queue.mts.
 export const config = {
   schedule: '*/5 * * * *',
 };
