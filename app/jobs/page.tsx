@@ -19,6 +19,23 @@ function hasExpiredDeadline(value: string | null | undefined): boolean {
   return endOfDeadline.getTime() < Date.now();
 }
 
+function deduplicateScholarships(items: Scholarship[]): Scholarship[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const rawUrl = item.apply_url?.trim();
+    if (!rawUrl) return true;
+    try {
+      const parsed = new URL(rawUrl);
+      const key = `${parsed.hostname.toLowerCase().replace(/^www\./, '')}${parsed.pathname.replace(/\/+$/, '').toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    } catch {
+      return true;
+    }
+  });
+}
+
 export const metadata: Metadata = {
   title: 'Jobs & Scholarships — NaijaToday',
   description: 'Latest job vacancies and scholarships open now in Nigeria.',
@@ -33,7 +50,7 @@ export default async function JobsPage() {
   ]);
 
   const currentJobs = ((jobs ?? []) as Job[]).filter((job) => !hasExpiredDeadline(job.deadline));
-  const currentScholarships = ((scholarships ?? []) as Scholarship[]).filter((item) => !hasExpiredDeadline(item.deadline));
+  const currentScholarships = deduplicateScholarships(((scholarships ?? []) as Scholarship[]).filter((item) => !hasExpiredDeadline(item.deadline)));
 
   return (
     <>
