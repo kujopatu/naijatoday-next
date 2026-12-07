@@ -10,9 +10,9 @@ import { useAuth } from './AuthProvider';
 
 // Categories with published stories; Nigeria-labelled legacy posts live under National.
 const FOOTER_CATS = [
-  'National', 'Business', 'Celebrity', 'Education', 'Entertainment', 'Forum',
-  'Health', 'Jobs', 'Lifestyle', 'Music', 'Politics', 'Relationship',
-  'Religion', 'Scholarships', 'Sports', 'Technology', 'Viral',
+  'Business', 'Lifestyle', 'Politics', 'Education', 'National', 'Jobs',
+  'Sports', 'Music', 'Relationship', 'Religion', 'Technology', 'Celebrity',
+  'Crime & Security', 'Entertainment', 'International', 'Scholarships',
 ];
 const mail = (subject: string) => `mailto:kujopatu@gmail.com?subject=${encodeURIComponent(subject)}`;
 
@@ -37,7 +37,7 @@ export default function SiteFooter() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 32, marginBottom: 32 }}>
           <div>
             <div style={{ fontSize: 22, fontWeight: 700, color: '#fff', marginBottom: 10 }}>Naija<span style={{ color: G.green }}>Today</span></div>
-            <p style={{ fontSize: 13, color: '#8a93a6', lineHeight: 1.7, margin: '0 0 16px' }}>Nigeria&apos;s independently owned digital media platform. Real news. Real Nigerians. 24/7.</p>
+            <p style={{ fontSize: 13, color: '#8a93a6', lineHeight: 1.7, margin: '0 0 16px' }}>Nigeria&apos;s independent digital news platform for news, explainers, features and practical information.</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {SOCIAL_PLATFORM_META.filter((p) => links[p.key]).map((p) => (
                 <a key={p.key} href={links[p.key]} target="_blank" rel="noopener noreferrer" title={p.label} aria-label={p.label}
@@ -49,6 +49,7 @@ export default function SiteFooter() {
           <div>
             <div style={colTitle}>Quick Links</div>
             {[['/', 'Home'], ['/trending', 'Trending'], ['/polls', 'Polls & Opinions'], ['/forum', 'Forum'], ['/jobs', 'Jobs & Scholarships'], ['/resources', 'Resources'], ['/scores', 'Fixtures & Scores'], ['/saved', 'Saved Articles'], ['/about', 'About Us'], ['/submit-story', 'Submit a Story'], ['/advertise', 'Advertise'], ['/contact', 'Contact Us']].map(([h, l]) => <Link key={h} href={h} style={lnk}>{l}</Link>)}
+            <button onClick={() => window.dispatchEvent(new Event("naija:open-cookie-settings"))} style={lnk}>Cookie Settings</button>
           </div>
 
           <div>
@@ -67,7 +68,7 @@ export default function SiteFooter() {
         </div>
 
         <div style={{ borderTop: '1px solid #1a2035', paddingTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <span style={{ fontSize: 13, color: '#6b7488' }}>© 2026 NaijaToday Media Limited. All rights reserved. Made with ❤️ in Nigeria 🇳🇬</span>
+          <span style={{ fontSize: 13, color: '#6b7488' }}>© 2026 NaijaToday. All rights reserved. Made with ❤️ in Nigeria 🇳🇬</span>
           <div style={{ display: 'flex', gap: 20, fontSize: 12, flexWrap: 'wrap' }}>
             {[['/privacy', 'Privacy Policy'], ['/terms', 'Terms of Service'], ['/about', 'About Us'], ['/disclaimer', 'Disclaimer']].map(([h, l]) => <Link key={h} href={h} style={{ color: '#6b7488', textDecoration: 'none' }}>{l}</Link>)}
           </div>

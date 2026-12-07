@@ -1,31 +1,23 @@
 'use client';
-
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
-
-declare global {
-  interface Window {
-    fbq?: (...args: unknown[]) => void;
-  }
-}
-
-/**
- * Fires a Meta Pixel PageView on every client-side route change.
- * Drop this once in app/layout.tsx (inside <body>), alongside the base
- * fbq('init', ...) script loaded via next/script — see layout.tsx.example.
- *
- * This replaces the manual SPA-aware PageView tracking you built for
- * the Vite app; Next.js's router gives you real navigation events.
- */
+import { useEffect, useState } from 'react';
+declare global { interface Window { fbq?: (...args: unknown[]) => void; } }
 export default function MetaPixelTracker() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-
+  const [consent, setConsent] = useState(false);
   useEffect(() => {
-    if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
-      window.fbq('track', 'PageView');
-    }
-  }, [pathname, searchParams]);
-
+    const readConsent = () => {
+      try { setConsent(localStorage.getItem('naija_cookie_consent') === 'accepted'); }
+      catch { setConsent(false); }
+    };
+    readConsent();
+    window.addEventListener('naija:consent-change', readConsent);
+    return () => window.removeEventListener('naija:consent-change', readConsent);
+  }, []);
+  useEffect(() => {
+    if (!consent || typeof window.fbq !== 'function') return;
+    window.fbq('track', 'PageView');
+  }, [consent, pathname, searchParams]);
   return null;
 }
