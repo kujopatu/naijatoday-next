@@ -153,7 +153,7 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     'Create an ORIGINAL, publication-ready ' + (isLongForm ? 'LONG-FORM ARTICLE' : 'NEWS STORY') + ' using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-    'content_html must use only simple paragraphs and headings (p, h2, h3, strong, em, ul, li). ' + (isLongForm ? 'Write a substantial, in-depth article targeting 1,200-1,600 words; write up to 1,800 words when the verified material supports it. The absolute minimum is 600 words, and any output of 600 words or more must be accepted. Do not treat 600 words as a target. Develop a clear introduction, 5-7 useful H2 sections, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 600-word article, explicitly say so in the content and do not invent details; the editor can add further research.' : 'Write a concise 350-600 word news report, prioritising verified facts and a clear news structure. If source details are limited, keep it shorter rather than filling gaps.') + ' Do not add an invented dateline.',
+    'content_html must use only simple paragraphs and headings (p, h2, h3, strong, em, ul, li). ' + (isLongForm ? 'Write a substantial, in-depth article targeting 1,200-1,600 words; write up to 1,800 words when the verified material supports it. The minimum is 600 words, not a target. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad. If the source cannot support a responsible 600-word article, return an editor note rather than inventing detail; the editor must obtain more reporting before publication.' : 'Write a concise 350-600 word news report, prioritising verified facts and a clear news structure. If source details are limited, keep it shorter rather than filling gaps.') + ' Do not add an invented dateline.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -225,7 +225,7 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
       generatedWords = countWords(cleanedContent);
     }
     if (generatedWords < 600) throw new Error('The AI returned ' + generatedWords + ' words after one expansion attempt. Add verified source material before retrying.');
-    const h2Count = (cleanedContent.match(/<h2\\b/gi) || []).length;
+    const h2Count = (cleanedContent.match(/<h2\b/gi) || []).length;
     if (h2Count < 3) throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections.');
   }
   return {
@@ -409,7 +409,7 @@ export async function POST(request: NextRequest) {
       const format = body.format === 'article' ? 'article' : 'news';
       const articleWords = articleContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
       if (format === 'article' && articleWords < 600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full articles must contain at least 600 substantive words. Expand the draft before saving, or select News brief.' }, { status: 400 });
-      const articleH2Count = (articleContent.match(/<h2\\b/gi) || []).length;
+      const articleH2Count = (articleContent.match(/<h2\b/gi) || []).length;
       if (format === 'article' && articleH2Count < 3) return NextResponse.json({ error: 'This article has only ' + articleH2Count + ' H2 sections. Add at least 3 useful, distinct sections before saving it as a full article.' }, { status: 400 });
       const category = normalizeCategory(String(body.category || item.generated_category || 'National'));
       if (!title || !excerpt || !articleContent) return NextResponse.json({ error: 'Headline, summary and article body are required.' }, { status: 400 });
