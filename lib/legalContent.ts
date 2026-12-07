@@ -191,7 +191,7 @@ export const ABOUT_POLICY: [string, string, string][] = [
  [
   "👤",
   "Source Protection",
-  "We protect the identity of confidential sources. Whistleblowers and anonymous sources are never identified without explicit consent."
+  "We take care to protect confidential sources and do not identify them without consent, except where disclosure is required by law or necessary to address an immediate safety concern. Anonymous claims are assessed and attributed with care."
  ]
 ];
 export const ABOUT_CONTACT: [string, string, string][] = [
@@ -207,7 +207,7 @@ export const ABOUT_CONTACT: [string, string, string][] = [
  ],
  [
   "⏰",
-  "Editorial Hours",
+  "Response",
   "Response times vary by enquiry"
  ]
 ];
@@ -219,5 +219,5 @@ export const ABOUT_TEAM: [string, string, string, string][] = [
   "NaijaToday publishes news, explainers, features and practical guides through its editorial workflow. Individual writers and contributors are identified in article bylines where applicable. For corrections, right of reply or editorial complaints, contact kujopatu@gmail.com."
  ]
 ];
-export const ABOUT_POLICY_INTRO = "NaijaToday holds itself to clear editorial standards to ensure every story we publish is accurate, fair, and in the public interest. Our editorial policy is guided by the following principles:";
+export const ABOUT_POLICY_INTRO = "NaijaToday aims to apply clear editorial standards to its reporting and publishing. The principles below describe the standards the publication works towards and the process readers can use to raise concerns:";
 export const ABOUT_ADVERTISE = "For advertising or partnership enquiries, contact us by email. NaijaToday is not currently displaying Google AdSense advertisements, and advertising-network scripts are disabled. Any paid placement introduced in future will be clearly labelled.";
