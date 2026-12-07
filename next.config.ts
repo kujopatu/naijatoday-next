@@ -28,6 +28,51 @@ const nextConfig: NextConfig = {
         destination: "/article/sports/iwobi-at-100-the-eagle-who-chose-nigeria-and-never-looked-back-a6aabc",
         permanent: true,
       },
+      {
+        source: "/article/jobs/who-2026-internship-programme-complete-guide-for-nigerian-applicants-category-jo-a53dfb",
+        destination: "/article/jobs/who-internship-programme-eligibility-and-how-nigerian-applicants-can-apply-237103",
+        permanent: true,
+      },
+      {
+        source: "/article/sports/spain-storm-into-the-world-cup-final-how-they-silenced-france-and-who-they-face--ecd5f4",
+        destination: "/article/sports/spain-beat-france-20-in-2026-world-cup-semi-final-before-winning-the-tournament-27a2bb",
+        permanent: true,
+      },
+      {
+        source: "/article/scholarships/top-15-fully-funded-scholarships-nigerian-students-should-target-in-2026-11175f",
+        destination: "/article/education/scholarships-for-nigerian-students-3-verified-opportunities-for-december-2026-an-29604f",
+        permanent: true,
+      },
+      {
+        source: "/article/jobs/the-complete-2026-guide-to-changing-your-state-of-service-7788f7",
+        destination: "/article/jobs/nysc-redeployment-in-nigeria-official-grounds-timing-and-application-process-4118c3",
+        permanent: true,
+      },
+      {
+        source: "/article/business/how-to-avoid-real-estate-fraud-in-nigeria-even-celebrities-get-caught-out-4742e2",
+        destination: "/article/business/how-to-avoid-real-estate-fraud-in-nigeria-even-celebrities-get-caught-out-c929d4",
+        permanent: true,
+      },
+      {
+        source: "/article/forum/10-things-nigerians-do-abroad-that-they-would-never-do-back-home-9dac17",
+        destination: "/article/lifestyle/10-things-nigerians-do-abroad-that-they-would-never-do-back-home-569c64",
+        permanent: true,
+      },
+      {
+        source: "/article/business/remote-work-in-nigeria-how-fresh-graduates-can-land-global-jobs-from-home-830d91",
+        destination: "/article/jobs/how-to-get-a-remote-job-from-nigeria-with-no-prior-experience-1179e8",
+        permanent: true,
+      },
+      {
+        source: "/article/jobs/top-graduate-trainee-programmes-in-nigeria-and-how-to-get-in-04b63a",
+        destination: "/article/jobs/22-graduate-trainee-programmes-in-12-weeks-what-nigerias-2027-hiring-season-is-t-a7ea09",
+        permanent: true,
+      },
+      {
+        source: "/article/politics/2027-presidency-why-opposition-coalition-is-withholding-consensus-candidates-ide-d4e335",
+        destination: "/article/politics/baba-ahmed-says-opposition-summit-focused-on-unity-not-choosing-2027-candidate-409c07",
+        permanent: true,
+      },
     ];
   },
 };
