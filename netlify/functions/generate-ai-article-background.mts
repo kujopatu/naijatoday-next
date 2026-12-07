@@ -36,28 +36,88 @@ async function fetchSourceMaterial(sourceUrl: unknown) {
   if (typeof sourceUrl !== 'string' || !sourceUrl.trim()) return '';
   try {
     const parsed = new URL(sourceUrl);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+    const approvedDomains = [
+      'channelstv.com', 'premiumtimesng.com', 'punchng.com',
+      'guardian.ng', 'vanguardngr.com', 'thenationonlineng.net',
+      'thisdaylive.com', 'dailytrust.com', 'thecable.ng',
+      'businessday.ng', 'arise.tv', 'bbc.com', 'reuters.com',
+    ];
+    const approvedHost = approvedDomains.some(domain =>
+      parsed.hostname === domain || parsed.hostname.endsWith('.' + domain)
+    );
+    if (!approvedHost || parsed.protocol !== 'https:' || parsed.username || parsed.password ||
         /^(localhost|.*\.localhost|.*\.local)$/i.test(parsed.hostname) ||
         /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(parsed.hostname) ||
         parsed.hostname === '::1') return '';
+
     const response = await fetch(parsed.toString(), {
-      headers: { 'User-Agent': 'NaijaTodayNewsroomBot/1.0' },
-      signal: AbortSignal.timeout(6000),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.1; +https://naijatodayblog.com.ng)',
+        'Accept': 'text/html,application/xhtml+xml',
+      },
+      signal: AbortSignal.timeout(10000),
       redirect: 'error',
     });
     if (!response.ok || !/text\/(html|plain)/i.test(response.headers.get('content-type') || '')) return '';
-    const html = (await response.text()).slice(0, 1000000);
-    const text = html
-      .replace(/<(script|style|noscript|svg|iframe|nav|footer|header)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<br\s*\/?\s*>|<\/(p|h1|h2|h3|h4|li|article|section)>/gi, '\n')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
-      .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-      .replace(/\s+/g, ' ').trim();
-    return text.slice(0, 8000);
-  } catch { return ''; }
-}
+    const html = (await response.text()).slice(0, 1500000);
 
+    const decodeEntities = (value: string) => value
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&amp;/gi, '&').replace(/&quot;|&#34;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+      .replace(/&#(\d+);/g, (_, n) => {
+        const code = Number(n);
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
+      })
+      .replace(/&#x([0-9a-f]+);/gi, (_, n) => {
+        const code = parseInt(n, 16);
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ';
+      });
+
+    // Prefer structured article text or the publisher's article/main element over
+    // navigation and page-wide boilerplate. Keep metadata as attribution context.
+    const jsonLdBodies: string[] = [];
+    for (const match of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+      try {
+        const parsedJson = JSON.parse(match[1].trim());
+        const visit = (node: any) => {
+          if (!node || typeof node !== 'object') return;
+          if (typeof node.articleBody === 'string') jsonLdBodies.push(node.articleBody);
+          if (Array.isArray(node)) node.forEach(visit);
+          else {
+            if (node['@graph']) visit(node['@graph']);
+            if (node.mainEntity) visit(node.mainEntity);
+            if (node['@type'] === 'NewsArticle' || node['@type'] === 'Article') {
+              if (typeof node.description === 'string') jsonLdBodies.push(node.description);
+            }
+          }
+        };
+        visit(parsedJson);
+      } catch { /* Ignore malformed publisher structured data. */ }
+    }
+
+    const stripMarkup = (value: string) => decodeEntities(value
+      .replace(/<(script|style|noscript|svg|iframe|nav|footer|header|aside|form|button)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<br\s*\/?\s*>|<\/(p|h1|h2|h3|h4|h5|li|article|section|div)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '))
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n\s*\n+/g, '\n')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const articleBlocks = [
+      ...html.matchAll(/<(article|main)\b[^>]*>([\s\S]*?)<\/\1>/gi),
+    ].map(match => stripMarkup(match[2])).filter(text => text.length > 500);
+    const structuredText = jsonLdBodies.map(text => text.trim()).filter(text => text.length > 500).join('\n\n');
+    const pageText = articleBlocks.sort((a, b) => b.length - a.length)[0] || stripMarkup(html);
+    const selected = structuredText.length > pageText.length ? structuredText : pageText;
+    return selected.slice(0, 14000);
+  } catch (error) {
+    console.warn('Could not retrieve full publisher article text:', error instanceof Error ? error.message : String(error));
+    return '';
+  }
+}
 async function callGemini(
   key: string,
   model: string,
