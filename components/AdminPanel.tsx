@@ -151,9 +151,16 @@ export default function AdminPanel() {
   type ActivityEntry = { id: string | number; action: string; detail: string | null; admin_email: string | null; created_at: string };
   type ActivityStats = { draftArticles: number; readerTips: number; forumQueue: number; reports: number; facebookFailed: number; aiFailed: number; aiReview: number; scheduledArticles: number; facebookPending: number; facebookProcessing: number; facebookPublished: number };
   type PublishingEntry = { id: string; content_type: string; content_id: string; title: string; status: string; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null };
+  type FacebookQueueEntry = { id: string; content_type: string; content_id: string; title: string; status: 'pending' | 'processing' | 'published' | 'failed'; attempts: number; created_at: string; last_attempt_at: string | null; published_at: string | null; last_error: string | null; facebook_post_id: string | null; content_available: boolean; content_status: string | null };
   type ScheduledEntry = { id: string; title: string; category: string; scheduled_at: string | null };
   const [activityEntries, setActivityEntries] = useState<ActivityEntry[]>([]);
   const [publishingEntries, setPublishingEntries] = useState<PublishingEntry[]>([]);
+  const [facebookQueueEntries, setFacebookQueueEntries] = useState<FacebookQueueEntry[]>([]);
+  const [facebookQueueLoading, setFacebookQueueLoading] = useState(false);
+  const [facebookQueueError, setFacebookQueueError] = useState('');
+  const [facebookQueueStatus, setFacebookQueueStatus] = useState<'all' | 'pending' | 'processing' | 'failed' | 'published'>('all');
+  const [facebookQueueSearch, setFacebookQueueSearch] = useState('');
+  const [retryingFacebookId, setRetryingFacebookId] = useState<string | null>(null);
   const [scheduledEntries, setScheduledEntries] = useState<ScheduledEntry[]>([]);
   const [activityStats, setActivityStats] = useState<ActivityStats>({ draftArticles: 0, readerTips: 0, forumQueue: 0, reports: 0, facebookFailed: 0, aiFailed: 0, aiReview: 0, scheduledArticles: 0, facebookPending: 0, facebookProcessing: 0, facebookPublished: 0 });
   const [activityLoading, setActivityLoading] = useState(false);
@@ -385,6 +392,58 @@ export default function AdminPanel() {
       setActivityLoading(false);
     }
   };
+
+  const loadFacebookQueue = async () => {
+    setFacebookQueueLoading(true);
+    setFacebookQueueError('');
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error('Your admin session has expired. Please sign in again.');
+      const response = await fetch('/api/admin/facebook-queue', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store',
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to load Facebook publishing queue.');
+      setFacebookQueueEntries(Array.isArray(result.entries) ? result.entries : []);
+    } catch (error) {
+      setFacebookQueueError(error instanceof Error ? error.message : 'Unable to load Facebook publishing queue.');
+    } finally {
+      setFacebookQueueLoading(false);
+    }
+  };
+
+  const retryFacebookQueueItem = async (entry: FacebookQueueEntry) => {
+    if (entry.status !== 'failed' || !entry.content_available || entry.facebook_post_id) return;
+    const approved = window.confirm(`Return this one item to the Facebook waiting queue? Review the headline and last error first:\n\n${entry.title}\n\nIt will not publish immediately; the scheduled publisher will process one item under its existing spacing rules.`);
+    if (!approved) return;
+    setRetryingFacebookId(entry.id);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error('Your admin session has expired. Please sign in again.');
+      const response = await fetch('/api/admin/facebook-queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ id: entry.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Unable to requeue this Facebook post.');
+      showToast('One Facebook post has been returned to the waiting queue.');
+      await Promise.all([loadFacebookQueue(), loadActivityCentre()]);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to requeue this Facebook post.');
+    } finally {
+      setRetryingFacebookId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin && activeSection === 'publishing-monitor') loadFacebookQueue();
+    // Load the full queue only while Publishing Operations is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, isAdmin]);
 
   useEffect(() => {
     if (isAdmin) loadActivityCentre();
@@ -976,7 +1035,7 @@ export default function AdminPanel() {
               <div style={{ fontSize: 19, fontWeight: 800, color: text }}>🔔 Admin Activity Centre</div>
               <div style={{ color: muted, fontSize: 12, marginTop: 3 }}>Review queues, publishing alerts and recent administrator and system activity</div>
             </div>
-            <button type="button" onClick={loadActivityCentre} disabled={activityLoading} style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '9px 13px', background: darkMode ? '#182334' : '#f2f5f8', color: text, cursor: activityLoading ? 'wait' : 'pointer', fontWeight: 700 }}>
+            <button type="button" onClick={() => { loadActivityCentre(); loadFacebookQueue(); }} disabled={activityLoading || facebookQueueLoading} style={{ border: `1px solid ${border}`, borderRadius: 8, padding: '9px 13px', background: darkMode ? '#182334' : '#f2f5f8', color: text, cursor: activityLoading ? 'wait' : 'pointer', fontWeight: 700 }}>
               {activityLoading ? 'Refreshing…' : '↻ Refresh'}
             </button>
           </div>
@@ -1055,6 +1114,56 @@ export default function AdminPanel() {
                 ))}
               </div>
             )}
+          </div>
+
+          <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: text }}>📬 Facebook Publishing Queue</div>
+                <div style={{ color: muted, fontSize: 12, marginTop: 3 }}>All queue records, including waiting, failed and published posts. Review each item before retrying.</div>
+              </div>
+              <div style={{ color: muted, fontSize: 11 }}>{facebookQueueEntries.length} records</div>
+            </div>
+            {facebookQueueError && <div role="alert" style={{ padding: 11, marginBottom: 12, borderRadius: 8, background: darkMode ? '#3b1d22' : '#fff0ef', color: darkMode ? '#ffb4ae' : '#a3261c', fontSize: 12 }}>{facebookQueueError}</div>}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, 1fr) minmax(180px, 2fr)', gap: 9, marginBottom: 14 }}>
+              <select aria-label="Filter Facebook queue by status" value={facebookQueueStatus} onChange={(event) => setFacebookQueueStatus(event.target.value as typeof facebookQueueStatus)} style={{ padding: '10px 12px', border: `1px solid ${border}`, borderRadius: 8, background: darkMode ? '#111520' : '#f5f7fa', color: text }}>
+                <option value="all">All statuses</option>
+                <option value="pending">Waiting</option>
+                <option value="processing">Processing</option>
+                <option value="failed">Failed</option>
+                <option value="published">Published</option>
+              </select>
+              <input aria-label="Search Facebook publishing queue" value={facebookQueueSearch} onChange={(event) => setFacebookQueueSearch(event.target.value)} placeholder="Search headline or error…" style={{ padding: '10px 12px', border: `1px solid ${border}`, borderRadius: 8, background: darkMode ? '#111520' : '#f5f7fa', color: text, minWidth: 0 }} />
+            </div>
+            {facebookQueueLoading && facebookQueueEntries.length === 0 ? <div style={{ color: muted, fontSize: 13 }}>Loading Facebook queue…</div> : (() => {
+              const visibleQueue = facebookQueueEntries.filter((entry) =>
+                (facebookQueueStatus === 'all' || entry.status === facebookQueueStatus) &&
+                (!facebookQueueSearch.trim() || `${entry.title} ${entry.last_error || ''}`.toLowerCase().includes(facebookQueueSearch.trim().toLowerCase()))
+              );
+              if (!visibleQueue.length) return <div style={{ color: muted, fontSize: 13, padding: '12px 0' }}>No queue records match this filter.</div>;
+              return <div style={{ display: 'grid', gap: 0 }}>
+                {visibleQueue.map((entry) => (
+                  <div key={entry.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 12, padding: '13px 2px', borderBottom: `1px solid ${border}` }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ color: text, fontSize: 12, fontWeight: 750 }}>{entry.title}</div>
+                      <div style={{ color: muted, fontSize: 11, marginTop: 4 }}>{entry.content_type.replace(/_/g, ' ')} · {entry.attempts} attempt(s) · Added {new Date(entry.created_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
+                      {!entry.content_available && <div style={{ color: '#d97706', fontSize: 11, marginTop: 5 }}>The linked article is unpublished or the forum thread is not approved. This item cannot be retried.</div>}
+                      {entry.last_error && <div style={{ color: entry.status === 'failed' ? '#d04438' : muted, fontSize: 11, marginTop: 6, overflowWrap: 'anywhere' }}>Last error: {entry.last_error}</div>}
+                      {entry.facebook_post_id && <a href={`https://www.facebook.com/${entry.facebook_post_id}`} target="_blank" rel="noreferrer" style={{ display: 'inline-block', color: G.green, fontSize: 11, marginTop: 5, fontWeight: 700 }}>Open Facebook post ↗</a>}
+                      {entry.status === 'failed' && entry.content_available && !entry.facebook_post_id && (
+                        <button type="button" onClick={() => retryFacebookQueueItem(entry)} disabled={retryingFacebookId === entry.id} style={{ marginTop: 8, border: '1px solid #d6a35b', borderRadius: 7, background: darkMode ? '#342819' : '#fff7e8', color: darkMode ? '#ffd79a' : '#80520d', padding: '7px 10px', fontSize: 11, fontWeight: 800, cursor: retryingFacebookId === entry.id ? 'wait' : 'pointer' }}>
+                          {retryingFacebookId === entry.id ? 'Requeueing…' : 'Review & requeue this post'}
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <span style={{ display: 'inline-block', padding: '3px 7px', borderRadius: 12, background: entry.status === 'published' ? (darkMode ? '#173526' : '#e8f5ec') : entry.status === 'failed' ? (darkMode ? '#3b1d22' : '#fff0ef') : (darkMode ? '#202b3b' : '#eef2f7'), color: entry.status === 'published' ? G.green : entry.status === 'failed' ? '#d04438' : text, fontSize: 10, fontWeight: 800 }}>{entry.status.toUpperCase()}</span>
+                      <div style={{ color: muted, fontSize: 10, marginTop: 6 }}>{new Date(entry.published_at || entry.last_attempt_at || entry.created_at).toLocaleString('en-NG', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>;
+            })()}
           </div>
 
           <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, padding: 20 }}>
