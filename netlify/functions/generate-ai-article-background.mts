@@ -123,12 +123,18 @@ async function callGemini(
   model: string,
   requestBody: unknown,
   onRetry: (details: { model: string; attempt: number; message: string; delayMs: number }) => Promise<void>,
+  options: { preferFallback?: boolean } = {},
 ) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
-  // Keep three distinct current Flash-family options so one overloaded model does not stop the newsroom.
   const fallback2 = process.env.GEMINI_FALLBACK_MODEL_2 || 'gemini-3.1-flash-lite';
-  const candidates = [...new Set([model, fallback, fallback2].filter(Boolean))].slice(0, 3);
+  // Drafting uses the configured primary first. Expansion/completion starts with
+  // a different model so recovery does not immediately return to the same bottleneck.
+  const orderedModels = options.preferFallback
+    ? [fallback2, fallback, model]
+    : [model, fallback, fallback2];
+  const candidates = [...new Set(orderedModels.filter(Boolean))].slice(0, 3);
   let lastError = 'Gemini is temporarily unavailable.';
+  let quotaFailure = '';
 
   for (const candidate of candidates) {
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -144,8 +150,13 @@ async function callGemini(
         const detail = await response.text();
         lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${detail.slice(0, 250)}`;
         if (![429, 500, 502, 503, 504].includes(response.status)) throw new Error(lastError);
-        // A hard quota/billing 429 cannot be fixed by retrying the same model; try the next configured model.
-        if (response.status === 429 && /exceeded.*quota|quota exceeded|billing|daily.*limit/i.test(detail)) break;
+        // Quota/billing exhaustion is project-level in many Gemini API plans.
+        // Stop immediately rather than burning retries across models when the response
+        // clearly identifies a hard quota or billing limit.
+        if (response.status === 429 && /(quota|billing|resource[_ ]exhausted|daily.*limit|requests per .* exceeded|limit: 0)/i.test(detail)) {
+          quotaFailure = lastError;
+          break;
+        }
         shouldRetry = true;
         const retryAfter = Number(response.headers.get('retry-after'));
         const delayMs = Number.isFinite(retryAfter) && retryAfter > 0
@@ -168,7 +179,10 @@ async function callGemini(
       if (!shouldRetry) break;
     }
   }
-  throw new Error(lastError + ' All configured Gemini models and retries were exhausted. Check the model availability and retry later.');
+  if (quotaFailure) {
+    throw new Error('Gemini API quota or billing limit reached. Automatic model switching cannot resolve a project-level quota restriction. Check Google AI Studio/Google Cloud billing and quota settings. Latest response: ' + quotaFailure.slice(0, 350));
+  }
+  throw new Error(lastError + ' All configured Gemini models and retries were exhausted. Check model availability and Gemini API quota.');
 }
 
 async function generateArticle(item: Record<string, unknown>, db: any) {
@@ -251,7 +265,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
       }).eq('id', String(item.id));
       if (error) console.error('Could not record Gemini expansion retry status:', error.message);
       console.warn(`Gemini expansion retry; model=${retryModel}, retry=${retryCount}, delayMs=${delayMs}`);
-    });
+    }, { preferFallback: true });
     const expandedText = expandedPayload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
     if (!expandedText) throw new Error('Gemini returned an empty response while expanding the short draft.');
     parsed = parseGeminiJson(expandedText, 'expanded article');
@@ -290,7 +304,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
       }).eq('id', String(item.id));
       if (error) console.error('Could not record Gemini completion retry status:', error.message);
       console.warn(`Gemini final completion retry; model=${retryModel}, retry=${retryCount}, delayMs=${delayMs}`);
-    });
+    }, { preferFallback: true });
     const continuationText = continuationPayload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
     if (!continuationText) throw new Error('Gemini returned an empty response while completing the short article.');
     const continuation = parseGeminiJson(continuationText, 'article completion');
