@@ -11,19 +11,19 @@ export const PRIVACY: [string, string][] = [
  ],
  [
   "3. How We Use Your Information",
-  "We use your information to: deliver and improve our news content; send newsletters you subscribed to (unsubscribe anytime); personalise your reading experience; display advertisements via Google AdSense; analyse traffic via Google Analytics; respond to contact messages; and comply with Nigerian and international law."
+  "We use your information to: deliver and improve our news content; send newsletters you subscribed to (unsubscribe anytime); personalise your reading experience; analyse website traffic where analytics tools are enabled; respond to contact messages; and comply with applicable law."
  ],
  [
   "4. Google AdSense & Third-Party Advertising",
-  "NaijaToday uses Google AdSense to display advertisements. Google and partners may use cookies and similar technologies to show you personalised ads based on your browsing history. You can opt out at https://adssettings.google.com. For details on how Google uses data, visit https://policies.google.com/technologies/partner-sites."
+  "NaijaToday is not currently displaying Google AdSense advertisements. If the site is approved for and later enables Google AdSense, Google and its advertising partners may use cookies or similar technologies to serve and measure advertisements, subject to their own policies and applicable consent requirements. We will update this policy before enabling advertising. For information about Google's data practices, visit https://policies.google.com/technologies/partner-sites. You can manage Google advertising settings at https://adssettings.google.com."
  ],
  [
   "5. Cookies Policy",
-  "We use: (a) Essential cookies — required for the site to function. (b) Analytics cookies — Google Analytics uses cookies to help us understand visitor behaviour; data is aggregated and anonymous. (c) Advertising cookies — Google AdSense places cookies to serve relevant ads. (d) Preference cookies — to remember your dark/light mode and other settings. You can control cookies via browser settings. Disabling cookies may affect site functionality."
+  "We use: (a) Essential cookies — required for the site to function. (b) Analytics cookies — Google Analytics uses cookies to help us understand visitor behaviour; data is aggregated and anonymous. (c) Advertising cookies — these may be used only if third-party advertising is enabled on the site in the future. (d) Preference cookies — to remember your dark/light mode and other settings. You can control cookies via browser settings. Disabling cookies may affect site functionality."
  ],
  [
   "6. Data Sharing & Third-Party Services",
-  "We do not sell or rent your personal information. We use Google AdSense (advertising), Google Analytics (analytics), Supabase (data storage and authentication), and Netlify (hosting). Each provider is GDPR-compliant and processes data only to provide their service."
+  "We do not sell or rent your personal information. We use service providers for website hosting, data storage and authentication, and other site operations. If third-party analytics or advertising tools are enabled, those providers may process limited technical information under their own privacy terms. We do not claim that every provider is certified under every privacy framework; please review each provider's published privacy information."
  ],
  [
   "7. Data Retention",
@@ -73,7 +73,7 @@ export const TERMS: [string, string][] = [
  ],
  [
   "6. Third-Party Links & Advertising",
-  "NaijaToday contains links to third-party websites and displays advertisements via Google AdSense. We do not endorse or control external content or advertised products. Your interactions with third-party sites are governed by their own terms."
+  "NaijaToday may link to third-party websites. If advertising or sponsored placements are introduced, they will be identified where appropriate. We do not control external websites, their content, or their privacy practices. Your interactions with third-party sites are governed by their own terms."
  ],
  [
   "7. Disclaimer of Warranties",
@@ -107,7 +107,7 @@ export const DISCLAIMER: [string, string][] = [
  ],
  [
   "4. Advertising",
-  "NaijaToday uses Google AdSense. Advertisements do not constitute endorsement of any product or service."
+  "Any sponsored placement or third-party advertisement, if introduced, does not constitute an endorsement by NaijaToday. NaijaToday is not currently displaying Google AdSense advertisements."
  ],
  [
   "5. Contact",
