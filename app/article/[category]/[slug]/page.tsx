@@ -121,7 +121,9 @@ export default async function ArticlePage({ params }: Props) {
             image: [image],
             datePublished: (post as typeof post & { published_at?: string | null }).published_at || post.created_at,
             dateModified: post.updated_at || (post as typeof post & { published_at?: string | null }).published_at || post.created_at,
-            author: { '@type': 'Person', name: post.author || 'NaijaToday Desk' },
+            author: post.author && post.author !== 'NaijaToday Desk'
+              ? { '@type': 'Person', name: post.author }
+              : { '@type': 'Organization', name: 'NaijaToday Desk', url: SITE_URL },
             publisher: { '@type': 'NewsMediaOrganization', '@id': `${SITE_URL}/#publisher`, name: 'NaijaToday', url: SITE_URL, logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon-512.png`, width: 512, height: 512 } },
             url: `${SITE_URL}${postPath(post)}`,
             mainEntityOfPage: `${SITE_URL}${postPath(post)}`,
