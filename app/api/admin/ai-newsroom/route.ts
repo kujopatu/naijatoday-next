@@ -246,7 +246,7 @@ export async function GET(request: NextRequest) {
     const [sources, items] = await Promise.all([
       db.from('ai_newsroom_sources').select('id,name,is_active,feed_url').order('created_at', { ascending: false }),
       db.from('ai_newsroom_items')
-        .select('id,source_name,source_title,status,created_at,updated_at,generation_error,generated_title,post_id,source_published_at,generated_excerpt')
+        .select('id,source_id,source_name,source_url,source_title,source_summary,source_published_at,source_image_url,source_video_url,status,created_at,updated_at,generation_error,generation_started_at,generation_retry_count,generated_title,generated_excerpt,generated_content,generated_category,generated_seo_title,generated_seo_description,generated_tags,generated_image_url,image_generation_status,image_generation_error,post_id')
         .neq('status', 'dismissed')
         .order('created_at', { ascending: false })
         .limit(60),
@@ -264,6 +264,23 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const db = serviceClient();
+
+    if (body.action === 'reset_failed_generations') {
+      const now = new Date().toISOString();
+      const { data, error } = await db.from('ai_newsroom_items')
+        .update({
+          status: 'discovered',
+          generation_error: null,
+          generation_retry_count: 0,
+          generation_started_at: null,
+          updated_at: now,
+        })
+        .eq('status', 'generation_failed')
+        .is('post_id', null)
+        .select('id');
+      if (error) throw error;
+      return NextResponse.json({ ok: true, reset: data?.length || 0 });
+    }
 
     if (body.action === 'save_generated_image') {
       const itemId = String(body.item_id || '');
