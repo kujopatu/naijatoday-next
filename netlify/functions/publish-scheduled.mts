@@ -64,11 +64,13 @@ export async function publishFacebookQueue(supabase: any) {
 
   const graphVersion = process.env.META_GRAPH_API_VERSION || 'v27.0';
 
-  // Validate the Page token before touching queued items. An expired token
-  // pauses Facebook distribution without consuming attempts or affecting articles.
+  // Validate access to the configured Page directly. A Business System User
+  // token identifies the System User at /me, not the Page, so /me cannot be
+  // compared with META_PAGE_ID. Reading this Page confirms the token's access.
   try {
     const validationResponse = await fetch(
-      'https://graph.facebook.com/' + graphVersion + '/me?fields=id&access_token=' + encodeURIComponent(pageToken),
+      'https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(pageId) +
+        '?fields=id&access_token=' + encodeURIComponent(pageToken),
       { signal: AbortSignal.timeout(15000) },
     );
     const validation = await validationResponse.json().catch(() => ({})) as {
@@ -78,18 +80,18 @@ export async function publishFacebookQueue(supabase: any) {
     if (!validationResponse.ok || validation.error || !validation.id) {
       const metaError = validation.error;
       const detail = [
-        metaError?.message || 'Could not validate the Facebook Page access token',
+        metaError?.message || 'Could not verify access to the configured Facebook Page',
         'HTTP ' + validationResponse.status,
         metaError?.type ? 'type ' + metaError.type : '',
         metaError?.code != null ? 'code ' + metaError.code : '',
         metaError?.error_subcode != null ? 'subcode ' + metaError.error_subcode : '',
       ].filter(Boolean).join(' · ');
       await recordPublishingEvent(supabase, 'facebook_token_validation_failed', detail, true);
-      console.warn('Facebook queue paused until the Page token is valid:', detail);
+      console.warn('Facebook queue paused until the token can access the configured Page:', detail);
       return { published: 0, failed: 0, skipped: true };
     }
     if (String(validation.id) !== String(pageId)) {
-      const detail = 'The configured Facebook token belongs to a different Page/account than META_PAGE_ID.';
+      const detail = 'The configured Facebook token could not verify the Page ID in META_PAGE_ID.';
       await recordPublishingEvent(supabase, 'facebook_token_page_mismatch', detail, true);
       console.warn(detail);
       return { published: 0, failed: 0, skipped: true };
