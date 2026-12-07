@@ -48,10 +48,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     .slice(0, 200);
   const url = `https://naijatodayblog.com.ng/forum/${id}`;
   const image = `https://naijatodayblog.com.ng/forum/${id}/opengraph-image`;
+  const bodyText = (thread.body || '').replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim();
+  // Keep short, unanswered auto-created discussion stubs out of search indexes.
+  // Their canonical URLs and Open Graph metadata remain available for sharing.
+  const isThinUnansweredThread = bodyText.length < 400 && (thread.replies ?? 0) === 0;
 
   return {
     title: `${title} — NaijaToday Forum`,
     description,
+    robots: isThinUnansweredThread ? { index: false, follow: true } : { index: true, follow: true },
     alternates: { canonical: url },
     openGraph: {
       type: 'article',
