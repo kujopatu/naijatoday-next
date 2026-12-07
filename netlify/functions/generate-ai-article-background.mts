@@ -175,7 +175,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
       'Verified source material: ' + (verifiedSourceMaterial || 'No additional source material was retrievable.'),
       'Previous draft (' + words + ' words):',
       content,
-    ].join('\\n');
+    ].join('\n');
     const expandedPayload = await callGemini(key, model, {
       systemInstruction: { parts: [{ text: 'You are a meticulous Nigerian newsroom editor. Expand responsibly, preserve factual accuracy, and never pad or fabricate.' }] },
       contents: [{ role: 'user', parts: [{ text: expansionPrompt }] }],
@@ -200,7 +200,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     words = wordCount(content);
   }
 
-  const h2Count = (content.match(/<h2\\b/gi) || []).length;
+  const h2Count = (content.match(/<h2\b/gi) || []).length;
   if (words < 600) {
     throw new Error('The AI returned only ' + words + ' words after one expansion attempt. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
   }
