@@ -69,6 +69,21 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: "/article/lifestyle/japa-or-stay-the-honest-truth-nobody-is-telling-you-in-2026-1a8946",
+        destination: "/article/lifestyle/japa-or-stay-making-sense-of-nigerias-career-crossroads-in-2026-bcb024",
+        permanent: true,
+      },
+      {
+        source: "/article/jobs/10-side-hustles-that-can-actually-pay-your-bills-in-nigeria-right-now-even-if-yo-9ef734",
+        destination: "/article/business/7-side-hustles-nigerians-can-explore-in-2026-6da19f",
+        permanent: true,
+      },
+      {
+        source: "/article/business/10-legit-side-hustles-for-nigerians-in-2026-that-actually-pay-ea02e6",
+        destination: "/article/business/7-side-hustles-nigerians-can-explore-in-2026-6da19f",
+        permanent: true,
+      },
+      {
         source: "/article/politics/2027-presidency-why-opposition-coalition-is-withholding-consensus-candidates-ide-d4e335",
         destination: "/article/politics/baba-ahmed-says-opposition-summit-focused-on-unity-not-choosing-2027-candidate-409c07",
         permanent: true,
