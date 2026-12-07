@@ -135,7 +135,7 @@ function feedField(block: string, name: string) {
   if (name === 'link') {
     const atomMatch = block.match(new RegExp(String.raw`<link\b[^>]*href=["']([^"']+)["'][^>]*>`, 'i'));
     const atom = atomMatch?.[1] || '';
-    return atom?.[1] || '';
+    return atom;
   }
   return '';
 }
