@@ -65,7 +65,8 @@ async function callGemini(
   onRetry: (details: { model: string; attempt: number; message: string; delayMs: number }) => Promise<void>,
 ) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
-  const fallback2 = process.env.GEMINI_FALLBACK_MODEL_2 || '';
+  // Keep three distinct current Flash-family options so one overloaded model does not stop the newsroom.
+  const fallback2 = process.env.GEMINI_FALLBACK_MODEL_2 || 'gemini-3.1-flash-lite';
   const candidates = [...new Set([model, fallback, fallback2].filter(Boolean))].slice(0, 3);
   let lastError = 'Gemini is temporarily unavailable.';
 
@@ -160,10 +161,48 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   let content = safeHtml(String(parsed.content_html));
   let words = wordCount(content);
 
-  // Keep full-article generation to one provider call for faster, more reliable completion.
-  const h2Count = (content.match(/<h2\b/gi) || []).length;
+  // A short first draft gets one substantive expansion pass. This prevents a near-miss
+  // (for example, 528 words) from being rejected without a chance to complete it.
   if (words < 600) {
-    throw new Error('The AI returned only ' + words + ' words. Full articles need at least 600 substantive words; add verified source material before retrying.');
+    const expansionPrompt = [
+      'Expand the previous draft into a complete, publication-ready full article. Return ONLY valid JSON with keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
+      'The content_html should target 1,000-1,400 words, but never pad or repeat. The hard minimum is 600 substantive words.',
+      'Use only the supplied verified source material, the previous draft, and clearly established general background. Do not invent quotes, statistics, names, dates, events, official positions, or claims. Attribute claims to the source publisher.',
+      'Add useful context, distinct H2 sections, implications and balanced explanation only where supported. If the material cannot support 600 responsible words, preserve the facts and return a concise editor note rather than fabricating detail.',
+      'Source headline: ' + String(item.source_title || ''),
+      'Source publisher: ' + String(item.source_name || ''),
+      'Source URL: ' + String(item.source_url || ''),
+      'Verified source material: ' + (verifiedSourceMaterial || 'No additional source material was retrievable.'),
+      'Previous draft (' + words + ' words):',
+      content,
+    ].join('\\n');
+    const expandedPayload = await callGemini(key, model, {
+      systemInstruction: { parts: [{ text: 'You are a meticulous Nigerian newsroom editor. Expand responsibly, preserve factual accuracy, and never pad or fabricate.' }] },
+      contents: [{ role: 'user', parts: [{ text: expansionPrompt }] }],
+      generationConfig: { temperature: 0.3, responseMimeType: 'application/json', maxOutputTokens: 8192 },
+    }, async ({ model: retryModel, attempt, message, delayMs }) => {
+      const { data: current } = await db.from('ai_newsroom_items')
+        .select('generation_retry_count').eq('id', String(item.id)).single();
+      const retryCount = Number(current?.generation_retry_count || 0) + 1;
+      const { error } = await db.from('ai_newsroom_items').update({
+        generation_retry_count: retryCount,
+        generation_error: `Temporary Gemini issue during article expansion on ${retryModel} (retry ${attempt}/3). Retrying in ${Math.ceil(delayMs / 1000)} seconds. Latest error: ${message.slice(0, 500)}`,
+        updated_at: new Date().toISOString(),
+      }).eq('id', String(item.id));
+      if (error) console.error('Could not record Gemini expansion retry status:', error.message);
+      console.warn(`Gemini expansion retry; model=${retryModel}, retry=${retryCount}, delayMs=${delayMs}`);
+    });
+    const expandedText = expandedPayload?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
+    if (!expandedText) throw new Error('Gemini returned an empty response while expanding the short draft.');
+    parsed = parseGeminiJson(expandedText, 'expanded article');
+    if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini expansion was missing required article fields.');
+    content = safeHtml(String(parsed.content_html));
+    words = wordCount(content);
+  }
+
+  const h2Count = (content.match(/<h2\\b/gi) || []).length;
+  if (words < 600) {
+    throw new Error('The AI returned only ' + words + ' words after one expansion attempt. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
   }
   if (h2Count < 3) {
     throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections; retry generation.');
