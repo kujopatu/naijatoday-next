@@ -118,6 +118,93 @@ async function fetchSourceMaterial(sourceUrl: unknown) {
     return '';
   }
 }
+
+function decodeFeedText(value: string) {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&').replace(/&quot;|&#34;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ').trim();
+}
+
+function feedField(block: string, name: string) {
+  const match = block.match(new RegExp('<' + name + '\\b[^>]*>([\\s\\S]*?)<\\/' + name + '>', 'i'));
+  if (match) return decodeFeedText(match[1]);
+  if (name === 'link') {
+    const atom = block.match(/<link\\b[^>]*href=["']([^"']+)["'][^>]*\\/?\s*>/i);
+    return atom?.[1] || '';
+  }
+  return '';
+}
+
+function storyTerms(value: string) {
+  const stop = new Set(['about','after','again','against','among','because','before','being','between','could','during','first','from','have','into','more','most','other','over','said','says','should','their','there','these','they','this','those','through','under','were','what','when','where','which','while','with','would','calls','called','says','amid','over']);
+  return new Set((value.toLowerCase().match(/[a-z]{4,}/g) || []).filter(word => !stop.has(word)));
+}
+
+async function fetchRelatedSourceMaterial(item: Record<string, unknown>, db: any) {
+  const headline = String(item.source_title || '').trim();
+  if (!headline) return [];
+  try {
+    const { data: sources, error } = await db.from('ai_newsroom_sources')
+      .select('name,feed_url').eq('is_active', true).limit(12);
+    if (error || !Array.isArray(sources) || !sources.length) return [];
+    const primaryUrl = String(item.source_url || '');
+    const primaryTerms = storyTerms(headline);
+    if (primaryTerms.size < 3) return [];
+    const candidates: Array<{ title: string; url: string; publisher: string; score: number }> = [];
+
+    for (const source of sources) {
+      const feedUrl = String(source.feed_url || '');
+      if (!feedUrl || feedUrl === primaryUrl) continue;
+      try {
+        const parsed = new URL(feedUrl);
+        const approved = ['channelstv.com','premiumtimesng.com','punchng.com','guardian.ng','vanguardngr.com','thenationonlineng.net','thisdaylive.com','dailytrust.com','thecable.ng','businessday.ng','arise.tv','bbc.com','reuters.com'];
+        if (parsed.protocol !== 'https:' || !approved.some(domain => parsed.hostname === domain || parsed.hostname.endsWith('.' + domain))) continue;
+        const response = await fetch(parsed.toString(), {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.1; +https://naijatodayblog.com.ng)', 'Accept': 'application/rss+xml,application/atom+xml,application/xml,text/xml' },
+          signal: AbortSignal.timeout(7000),
+          redirect: 'error',
+        });
+        if (!response.ok) continue;
+        const xml = (await response.text()).slice(0, 500000);
+        const blocks = [...xml.matchAll(/<(item|entry)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi)].slice(0, 35);
+        for (const match of blocks) {
+          const block = match[2];
+          const title = feedField(block, 'title');
+          const link = feedField(block, 'link');
+          if (!title || !link || link === primaryUrl) continue;
+          let articleUrl: URL;
+          try { articleUrl = new URL(link, parsed); } catch { continue; }
+          if (articleUrl.protocol !== 'https:' || !approved.some(domain => articleUrl.hostname === domain || articleUrl.hostname.endsWith('.' + domain))) continue;
+          const terms = storyTerms(title);
+          const shared = [...primaryTerms].filter(term => terms.has(term));
+          const score = shared.length / Math.max(1, Math.min(primaryTerms.size, terms.size));
+          // Require multiple distinctive headline terms to avoid joining unrelated events.
+          if (shared.length < 2 || score < 0.28) continue;
+          candidates.push({ title, url: articleUrl.toString(), publisher: String(source.name || articleUrl.hostname), score });
+        }
+      } catch (feedError) {
+        console.warn('Related newsroom feed could not be checked:', feedError instanceof Error ? feedError.message : String(feedError));
+      }
+    }
+
+    const unique = [...new Map(candidates.sort((a,b) => b.score-a.score).map(x => [x.url, x])).values()].slice(0, 2);
+    const related: Array<{ title: string; url: string; publisher: string; material: string }> = [];
+    for (const candidate of unique) {
+      const material = await fetchSourceMaterial(candidate.url);
+      if (material.length < 350) continue;
+      related.push({ ...candidate, material: material.slice(0, 6500) });
+    }
+    return related;
+  } catch (error) {
+    console.warn('Related source enrichment was unavailable:', error instanceof Error ? error.message : String(error));
+    return [];
+  }
+}
+
 async function callGemini(
   key: string,
   model: string,
@@ -190,10 +277,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   if (!key) throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');
   const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
   const fetchedSourceMaterial = await fetchSourceMaterial(item.source_url);
+  const relatedSources = await fetchRelatedSourceMaterial(item, db);
   const verifiedSourceMaterial = [
     String(item.source_summary || '').slice(0, 3500),
-    fetchedSourceMaterial ? 'Publisher page extract: ' + fetchedSourceMaterial : '',
-  ].filter(Boolean).join('\n\n').slice(0, 15000);
+    fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
+    ...relatedSources.map((source, index) => 'Additional corroborating report ' + (index + 1) + ' (' + source.publisher + ', ' + source.url + ', headline: ' + source.title + '): ' + source.material),
+  ].filter(Boolean).join('\n\n').slice(0, 28000);
   const prompt = [
     'You are the newsroom drafting assistant for NaijaToday, a Nigerian digital news publication.',
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
@@ -210,6 +299,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Classify by the main subject and where the story takes place, not by the publisher or source website. Use International for general foreign/world affairs and major events whose primary focus is outside Nigeria. Use National for Nigeria-wide domestic affairs. Use Diaspora for stories primarily about Nigerians or Nigerian communities living abroad. For a foreign story that is mainly about a specific beat such as sport, business, technology, health or entertainment, use that subject category when it is the clearest fit. A story about a foreign event with direct Nigerian impact should use the most relevant Nigerian subject category when that impact is the main news angle.',
     'Source feed category hint (may be absent; never treat it as a default): ' + String(item.category || 'Not supplied'),
     'Do not default to National. Infer the most accurate category from the headline and verified source material.',
+    'When additional corroborating reports are supplied, distinguish their reporting and attribute relevant claims to the correct publisher. Do not imply independent confirmation unless the reports genuinely support the same fact.',
   ].join('\n');
   const payload = await callGemini(key, model, {
     systemInstruction: { parts: [{ text: 'Be a careful, neutral Nigerian newsroom editor. Never fabricate facts or sources.' }] },
