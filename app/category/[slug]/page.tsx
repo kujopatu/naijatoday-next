@@ -66,7 +66,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: `${SITE_URL}/category/${categorySlug(cat.name)}` },
     openGraph: { title, description, type: 'website', url: `${SITE_URL}/category/${categorySlug(cat.name)}` },
-    ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
+    ...(count !== null && count < 3 ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

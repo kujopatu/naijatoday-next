@@ -53,7 +53,7 @@ export default function AboutView() {
       </div>
 
       <div style={box}>
-        <h2 style={{ ...h2, marginBottom: 20 }}>Meet the Team</h2>
+        <h2 style={{ ...h2, marginBottom: 20 }}>Editorial Accountability</h2>
         {ABOUT_TEAM.map(([icon, name, role, bio]) => (
           <div key={name} style={{ display: 'flex', gap: 16, marginBottom: 24, paddingBottom: 24, borderBottom: `1px solid ${border}` }}>
             <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(0,135,81,0.15)', border: '1px solid rgba(0,135,81,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, flexShrink: 0 }}>{icon}</div>
@@ -86,7 +86,7 @@ export default function AboutView() {
           ))}
         </div>
       </div>
-      <p style={{ fontSize: 12, color: muted, marginTop: 4 }}>© 2026 NaijaToday Media Limited. Registered in Lagos, Nigeria. All rights reserved.</p>
+      <p style={{ fontSize: 12, color: muted, marginTop: 4 }}>© 2026 NaijaToday. All rights reserved.</p>
     </div>
   );
 }

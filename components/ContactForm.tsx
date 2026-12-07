@@ -69,7 +69,7 @@ export default function ContactForm() {
           {[
             ['📧', 'Email Us', 'kujopatu@gmail.com'],
             ['📍', 'Location', 'Ikotun, Lagos, Nigeria'],
-            ['⏰', 'Response Time', 'Within 24–48 hours'],
+            ['⏰', 'Response Time', 'Varies by enquiry'],
           ].map(([icon, label, val]) => (
             <div
               key={label}
@@ -136,7 +136,7 @@ export default function ContactForm() {
           {sending ? 'Sending…' : 'Send Message 📨'}
         </button>
         <div style={{ borderTop: `1px solid ${border}`, paddingTop: 20, marginTop: 24 }}>
-          <p style={{ fontSize: 12, color: '#555' }}>© 2026 NaijaToday Media Limited. All rights reserved.</p>
+          <p style={{ fontSize: 12, color: '#555' }}>© 2026 NaijaToday. All rights reserved.</p>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@
 export const PRIVACY: [string, string][] = [
  [
   "1. Introduction",
-  "NaijaToday (naijatodayblog.com.ng) is a Nigerian digital media platform committed to protecting your privacy. This Privacy Policy explains what personal information we collect, how we use it, and your rights. By using our website you agree to the practices described in this policy."
+  "NaijaToday (naijatodayblog.com.ng) is a Nigerian digital news and information website. This Privacy Policy explains the personal information that may be collected when you browse the site, use its features or contact us, how that information is used, and the choices and rights available to you."
  ],
  [
   "2. Information We Collect",
@@ -15,19 +15,19 @@ export const PRIVACY: [string, string][] = [
  ],
  [
   "4. Google AdSense & Third-Party Advertising",
-  "NaijaToday is not currently displaying Google AdSense advertisements. If the site is approved for and later enables Google AdSense, Google and its advertising partners may use cookies or similar technologies to serve and measure advertisements, subject to their own policies and applicable consent requirements. We will update this policy before enabling advertising. For information about Google's data practices, visit https://policies.google.com/technologies/partner-sites. You can manage Google advertising settings at https://adssettings.google.com."
+  "NaijaToday is not currently displaying Google AdSense advertisements. Google AdSense and other advertising-network scripts are disabled on the site. If advertising is approved and deliberately enabled in future, we will update this policy and apply any required consent controls before those technologies are activated. For information about Google's data practices, visit https://policies.google.com/technologies/partner-sites. You can manage Google advertising settings at https://adssettings.google.com."
  ],
  [
   "5. Cookies Policy",
-  "We use: (a) Essential cookies — required for the site to function. (b) Analytics cookies — Google Analytics uses cookies to help us understand visitor behaviour; data is aggregated and anonymous. (c) Advertising cookies — these may be used only if third-party advertising is enabled on the site in the future. (d) Preference cookies — to remember your dark/light mode and other settings. You can control cookies via browser settings. Disabling cookies may affect site functionality."
+  "We use essential storage for functions such as authentication, security and saved preferences. Optional analytics and social-media measurement tools, including Google Analytics and the Meta Pixel, load only if you accept optional cookies through the cookie banner. Advertising scripts are currently disabled. You can decline optional cookies or change your choice later using Cookie Settings in the site footer. Browser controls may also be used to manage or clear stored data."
  ],
  [
   "6. Data Sharing & Third-Party Services",
-  "We do not sell or rent your personal information. We use service providers for website hosting, data storage and authentication, and other site operations. If third-party analytics or advertising tools are enabled, those providers may process limited technical information under their own privacy terms. We do not claim that every provider is certified under every privacy framework; please review each provider's published privacy information."
+  "We do not sell or rent your personal information. We use service providers for website hosting, data storage, authentication and site operations. If you accept optional cookies, Google Analytics and the Meta Pixel may process technical and usage information under their respective privacy terms. Advertising-network scripts are currently disabled. Please review the providers' published privacy information for details of their processing."
  ],
  [
   "7. Data Retention",
-  "Subscriber emails are retained while you remain subscribed. Contact form messages are kept for 12 months. Analytics data follows Google Analytics default retention (26 months). You may request deletion at any time."
+  "We retain information only for as long as reasonably necessary for the purpose for which it was collected, to maintain appropriate records, resolve enquiries, protect the site or meet legal obligations. Retention periods may differ by data type and service provider. You may contact us to request access, correction or deletion; some records may need to be retained where the law permits or requires it."
  ],
  [
   "8. Data Security",
@@ -35,7 +35,7 @@ export const PRIVACY: [string, string][] = [
  ],
  [
   "9. Your Rights",
-  "You may: access personal data we hold; correct inaccuracies; request deletion ('right to be forgotten'); withdraw newsletter consent anytime via the Unsubscribe link; or lodge a complaint with a data protection authority. Email kujopatu@gmail.com with subject 'Data Request'. We respond within 30 days."
+  "You may request access to personal data we hold, correction of inaccurate information, deletion or restriction where applicable, and withdrawal of consent for optional tracking. You may also lodge a complaint with the Nigeria Data Protection Commission. Email kujopatu@gmail.com with the subject 'Data Request'; we aim to respond within applicable statutory timeframes."
  ],
  [
   "10. Children's Privacy",
@@ -57,7 +57,7 @@ export const TERMS: [string, string][] = [
  ],
  [
   "2. Use of Content",
-  "All content on NaijaToday — articles, photos, graphics, videos — is the property of NaijaToday Media Limited or its contributors, protected under Nigerian copyright law and international treaties. You may share links and quote brief excerpts (up to 50 words) with clear attribution and a link back. You may not reproduce, republish, scrape, or distribute our content in full without written permission from kujopatu@gmail.com."
+  "All content on NaijaToday — articles, photos, graphics and videos — is owned by NaijaToday or its respective contributors and rights holders, and is protected by applicable copyright law. You may share links and brief attributed excerpts. You may not reproduce, republish, scrape or distribute substantial portions of our content without written permission from kujopatu@gmail.com."
  ],
  [
   "3. User Conduct",
@@ -81,7 +81,7 @@ export const TERMS: [string, string][] = [
  ],
  [
   "8. Limitation of Liability",
-  "NaijaToday Media Limited, its officers, editors, and contributors are not liable for any direct, indirect, incidental, or consequential damages arising from your use of this website or its content."
+  "NaijaToday, its editors and contributors are not liable for any direct, indirect, incidental or consequential damages arising from your use of this website or its content, to the extent permitted by applicable law."
  ],
  [
   "9. Governing Law & Disputes",
@@ -89,7 +89,7 @@ export const TERMS: [string, string][] = [
  ],
  [
   "10. Contact",
-  "Legal enquiries or licensing: kujopatu@gmail.com | NaijaToday Media Limited, Ikotun, Lagos, Nigeria."
+  "Legal enquiries or licensing: kujopatu@gmail.com | NaijaToday, Lagos, Nigeria."
  ]
 ];
 export const DISCLAIMER: [string, string][] = [
@@ -118,24 +118,24 @@ export const ABOUT_GROUPS: [string, string[]][] = [
  [
   "Who We Are",
   [
-   "NaijaToday (naijatodayblog.com.ng) is a Lagos-based digital news platform founded with one goal: to give Nigerians a reliable, fast, and engaging source of information they can trust. We cover the stories that matter to everyday Nigerians — from Aso Rock to the local market, from the Premier League to the WAEC results.",
-   "Our editorial team is based in Lagos, Nigeria. We combine experienced journalists, digital editors, and community contributors to bring you news across politics, business, entertainment, sports, technology, health, and lifestyle — 24 hours a day, 7 days a week.",
-   "NaijaToday is read by Nigerians at home and across the diaspora — in the United Kingdom, the United States, Canada, and beyond. Our platform is free, mobile-friendly, and built for Nigerians everywhere."
+   "NaijaToday (naijatodayblog.com.ng) is a Nigerian digital news and information platform. We publish coverage of Nigerian and international developments, alongside explainers, features, sports and entertainment coverage, and practical guides for readers in Nigeria and the diaspora.",
+   "Our coverage includes politics, business, education, jobs, sports, entertainment, technology, health, lifestyle and international affairs. We aim to make useful information accessible and to identify sources and contributors in individual articles where applicable.",
+   "The website is free to read and designed for mobile and desktop visitors. Readers can contact the editorial desk to ask questions, submit corrections or raise concerns about published material."
   ]
  ],
  [
   "Our Story",
   [
-   "NaijaToday was founded in Lagos, Nigeria, out of a frustration shared by millions of Nigerians — the difficulty of finding a single, trustworthy digital platform that covers the full spectrum of Nigerian life without sensationalism, political bias, or clickbait headlines.",
-   "We started small — a tight team with big ambitions — committed to the idea that Nigerians deserve better journalism. Since launch, we have grown to serve readers across Nigeria and the diaspora, covering breaking news, analysis, jobs, scholarships, entertainment, sports, and community discussions.",
-   "Today, NaijaToday stands as a growing independent voice in Nigerian digital media — built by Nigerians, for Nigerians, with no external political or corporate agenda."
+   "NaijaToday was created to bring Nigerian news and practical information together in a mobile-friendly publication, with coverage spanning public affairs, business, sport, entertainment and everyday topics.",
+   "The publication continues to develop its coverage and editorial processes. Its pages include timely news, explainers, features, jobs and scholarship information, and community discussions.",
+   "NaijaToday aims to provide useful Nigerian-focused coverage while maintaining a clear distinction between editorial material and any commercial or sponsored placement."
   ]
  ],
  [
   "Our Mission",
   [
-   "To inform, educate, and entertain Nigerians through fearless, factual, and balanced journalism. We amplify Nigerian voices, celebrate Nigerian achievements, and hold the powerful accountable — regardless of political affiliation.",
-   "We are committed to the highest standards of editorial integrity. NaijaToday does not accept payment for news coverage. Advertising relationships are kept entirely separate from our newsroom."
+   "To inform, educate and entertain readers through timely, useful and responsibly sourced Nigerian and international content. We aim to amplify relevant local perspectives and explain issues that affect everyday life.",
+   "Editorial decisions are intended to remain separate from commercial enquiries. Any paid placement or sponsored material offered on the site will be clearly identified as such."
   ]
  ]
 ];
@@ -144,12 +144,12 @@ export const ABOUT_VALUES: [string, string, string][] = [
  [
   "⚡",
   "Speed",
-  "We break stories fast — but we verify before we publish. Speed without accuracy is just rumour."
+  "We aim to publish promptly while checking important facts and context. Developing stories should be identified and updated as information is confirmed."
  ],
  [
   "🎯",
   "Accuracy",
-  "Every story goes through editorial review. We correct errors openly and promptly."
+  "We aim to review published material and correct material errors openly when they are identified."
  ],
  [
   "🇳🇬",
@@ -159,19 +159,19 @@ export const ABOUT_VALUES: [string, string, string][] = [
  [
   "🔍",
   "Independence",
-  "NaijaToday is independently owned. Our editorial decisions are not influenced by advertisers or political interests."
+  "We aim to make editorial decisions independently of advertisers and political interests. Paid placements, if offered, are identified."
  ]
 ];
 export const ABOUT_POLICY: [string, string, string][] = [
  [
   "📋",
   "Verification Before Publication",
-  "We do not publish unverified claims. Every story is cross-checked against at least two independent sources before going live. Breaking news is clearly labelled as developing and updated as facts emerge."
+  "We seek to verify material claims using primary documents, official statements and reliable reporting. The number and type of sources depend on the story; claims are attributed, uncertainty is explained, and developing reports are updated as facts are confirmed."
  ],
  [
   "⚖️",
   "Balance & Fairness",
-  "We give all parties named in our stories a fair opportunity to respond before publication. We present multiple perspectives on complex issues and avoid one-sided reporting."
+  "For serious allegations, we seek comment from the people or organisations concerned where practicable. When a response is not received before publication, the article should make that clear; relevant replies received later may be added."
  ],
  [
   "🔒",
@@ -208,28 +208,16 @@ export const ABOUT_CONTACT: [string, string, string][] = [
  [
   "⏰",
   "Editorial Hours",
-  "Mon–Sat, 8am–10pm WAT"
+  "Response times vary by enquiry"
  ]
 ];
 export const ABOUT_TEAM: [string, string, string, string][] = [
  [
-  "👨‍💼",
-  "Emmanuel Kujo",
-  "Founder & Editor-in-Chief",
-  "A Lagos-based supply chain professional and digital media entrepreneur with over a decade of industry experience. Emmanuel founded NaijaToday with the vision of creating a credible, fast, and community-driven Nigerian news platform."
- ],
- [
-  "✍️",
-  "Editorial Team",
-  "News Editors & Writers",
-  "Our team of Nigerian journalists and digital editors covers breaking news, analysis, and feature stories across all major beats — politics, business, entertainment, sports, and technology."
- ],
- [
-  "🤝",
-  "Community Contributors",
-  "Verified Contributors",
-  "NaijaToday works with vetted freelance correspondents and community reporters across Nigeria's six geopolitical zones to ensure local coverage from every corner of the country."
+  "📰",
+  "NaijaToday Editorial Desk",
+  "Editorial & Publishing",
+  "NaijaToday publishes news, explainers, features and practical guides through its editorial workflow. Individual writers and contributors are identified in article bylines where applicable. For corrections, right of reply or editorial complaints, contact kujopatu@gmail.com."
  ]
 ];
 export const ABOUT_POLICY_INTRO = "NaijaToday holds itself to clear editorial standards to ensure every story we publish is accurate, fair, and in the public interest. Our editorial policy is guided by the following principles:";
-export const ABOUT_ADVERTISE = "NaijaToday reaches a growing audience of engaged Nigerian readers. We offer display advertising, sponsored content, newsletter placements, and job/scholarship listings. For a media kit, contact us below.";
+export const ABOUT_ADVERTISE = "For advertising or partnership enquiries, contact us by email. NaijaToday is not currently displaying Google AdSense advertisements, and advertising-network scripts are disabled. Any paid placement introduced in future will be clearly labelled.";
