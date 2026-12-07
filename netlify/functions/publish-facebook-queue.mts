@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { publishFacebookQueue } from './publish-scheduled';
+import { publishFacebookQueue } from './publish-scheduled.mts';
 
 // Facebook distribution runs independently from scheduled article publication.
 export const config = {
