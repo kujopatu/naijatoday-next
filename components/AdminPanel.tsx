@@ -1134,6 +1134,7 @@ export default function AdminPanel() {
               <div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: text }}>📬 Facebook Publishing Queue</div>
                 <div style={{ color: muted, fontSize: 12, marginTop: 3 }}>All queue records, including waiting, failed and published posts. Review each item before retrying.</div>
+                <div style={{ color: muted, fontSize: 11, marginTop: 7, lineHeight: 1.5 }}>Publishing limits: minimum 15 minutes between posts · maximum 4 posts per rolling hour · maximum 20 posts per rolling 24 hours. The scheduler checks every five minutes; queue items wait until all limits allow publishing.</div>
               </div>
               <div style={{ color: muted, fontSize: 11 }}>{facebookQueueEntries.length} records</div>
             </div>
