@@ -214,7 +214,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
       'Verified source material: ' + (verifiedSourceMaterial || 'No additional publisher material was retrievable.'),
       'Current draft (' + words + ' words):',
       content,
-    ].join('\\n');
+    ].join('\n');
     const continuationPayload = await callGemini(key, model, {
       systemInstruction: { parts: [{ text: 'You are a careful Nigerian newsroom editor. Add only verifiable, genuinely new reporting context. Never pad or fabricate.' }] },
       contents: [{ role: 'user', parts: [{ text: continuationPrompt }] }],
@@ -242,11 +242,11 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     if (additionalWords < 120) {
       throw new Error('The AI could not add enough distinct, source-supported material to complete the full article. Obtain more verified reporting before retrying.');
     }
-    content = content + '\\n' + additional;
+    content = content + '\n' + additional;
     words = wordCount(content);
   }
 
-  const h2Count = (content.match(/<h2\\b/gi) || []).length;
+  const h2Count = (content.match(/<h2\b/gi) || []).length;
   if (words < 600) {
     throw new Error('The AI returned only ' + words + ' words after two expansion attempts. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
   }
