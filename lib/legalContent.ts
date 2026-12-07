@@ -47,7 +47,7 @@ export const PRIVACY: [string, string][] = [
  ],
  [
   "12. Contact Us",
-  "Email: kujopatu@gmail.com | NaijaToday Media, Ikotun, Lagos, Nigeria. For advertising: kujopatu@gmail.com"
+  "Email: kujopatu@gmail.com | NaijaToday, Ikotun, Lagos, Nigeria. For advertising: kujopatu@gmail.com"
  ]
 ];
 export const TERMS: [string, string][] = [
