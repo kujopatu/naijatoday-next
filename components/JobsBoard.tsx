@@ -74,7 +74,7 @@ export default function JobsBoard({ jobs, scholarships }: { jobs: Job[]; scholar
           [String(visibleJobs.length), 'Open Jobs'],
           [String(visibleScholarships.length), 'Current Scholarships'],
           [String(companyCount), 'Companies'],
-          ['Daily', 'New Listings'],
+          ['Latest', 'Listings'],
         ].map(([n, l]) => (
           <div key={l} style={statCardStyle}>
             <div style={{ fontSize: 22, fontWeight: 700, color: G.green }}>{n}</div>
