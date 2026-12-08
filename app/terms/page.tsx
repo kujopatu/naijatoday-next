@@ -4,7 +4,7 @@ import LegalDoc from '@/components/LegalDoc';
 import { TERMS } from '@/lib/legalContent';
 
 export const metadata: Metadata = { title: 'Terms of Service — NaijaToday', description: 'The terms that govern your use of NaijaToday.' };
-export const revalidate = 86400;
+export const revalidate = 3600;
 
 export default function Page() {
   return (

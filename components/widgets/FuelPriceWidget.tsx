@@ -30,6 +30,15 @@ export default function FuelPriceWidget() {
   const visible = expanded ? prices : prices.slice(0, 5);
   const avg = prices.length ? Math.round(prices.reduce((s, p) => s + Number(p.price), 0) / prices.length) : 0;
   const latest = prices.length ? new Date(Math.max(...prices.map((p) => new Date(p.updated_at).getTime()))) : null;
+  const stale = !loading && (!latest || !Number.isFinite(latest.getTime()) || Date.now() - latest.getTime() > 14 * 24 * 60 * 60 * 1000);
+
+  if (stale) {
+    return (
+      <WidgetCard title="⛽ Fuel Price Tracker">
+        <div style={{ fontSize: 12, color: muted, lineHeight: 1.6 }}>Fuel-price information is being refreshed. We are temporarily hiding older figures rather than displaying prices that may no longer be current.</div>
+      </WidgetCard>
+    );
+  }
 
   return (
     <WidgetCard title="⛽ Fuel Price Tracker" right={<div style={{ fontSize: 10, color: muted }}>Per litre</div>}>

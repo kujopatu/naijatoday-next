@@ -4,7 +4,7 @@ import LegalDoc from '@/components/LegalDoc';
 import { PRIVACY } from '@/lib/legalContent';
 
 export const metadata: Metadata = { title: 'Privacy Policy — NaijaToday', description: 'How NaijaToday collects, uses and protects your personal information.' };
-export const revalidate = 86400;
+export const revalidate = 3600;
 
 export default function Page() {
   return (

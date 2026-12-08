@@ -3,8 +3,6 @@ import { useEffect } from 'react';
 const LIVE_HOSTS = ['naijatodayblog.com.ng', 'www.naijatodayblog.com.ng'];
 const GA_ID = 'G-1K4GJFTWXC';
 const META_PIXEL_ID = '4525219914426774';
-const MONETAG_PUSH_URL = 'https://5gvci.com/act/files/tag.min.js?z=11213812';
-const MONETAG_IN_PAGE_ZONE = '11213848';
 declare global {
   interface Window {
     dataLayer?: unknown[];
@@ -12,7 +10,6 @@ declare global {
     fbq?: (...args: unknown[]) => void;
     __naijaAnalyticsLoaded?: boolean;
     __naijaMetaPixelLoaded?: boolean;
-    __naijaMonetagLoaded?: boolean;
   }
 }
 function loadGoogleAnalytics() {
@@ -34,20 +31,6 @@ function loadMetaPixel() {
   document.head.appendChild(inline);
   window.dispatchEvent(new Event('naija:pixel-ready'));
 }
-function loadMonetag() {
-  if (window.__naijaMonetagLoaded) return;
-  window.__naijaMonetagLoaded = true;
-  const push = document.createElement('script');
-  push.src = MONETAG_PUSH_URL;
-  push.async = true;
-  push.setAttribute('data-cfasync', 'false');
-  document.head.appendChild(push);
-  const inPage = document.createElement('script');
-  inPage.dataset.zone = MONETAG_IN_PAGE_ZONE;
-  inPage.src = 'https://nap5k.com/tag.min.js';
-  inPage.async = true;
-  document.body.appendChild(inPage);
-}
 export default function ThirdPartyScripts() {
   useEffect(() => {
     if (!LIVE_HOSTS.includes(window.location.hostname)) return;
@@ -57,7 +40,6 @@ export default function ThirdPartyScripts() {
       if (accepted) {
         loadGoogleAnalytics();
         loadMetaPixel();
-        loadMonetag();
         window.gtag?.('consent', 'update', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
         window.fbq?.('consent', 'grant');
       } else {

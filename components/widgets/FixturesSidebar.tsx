@@ -26,12 +26,21 @@ export default function FixturesSidebar() {
       });
   }, []);
 
-  if (fixtures.length === 0) return null;
+  const now = Date.now();
+  const currentFixtures = fixtures.filter((fixture) => {
+    if (fixture.status === 'live') return true;
+    const kickoff = fixture.kickoff_display ? Date.parse(fixture.kickoff_display) : NaN;
+    if (!Number.isFinite(kickoff)) return false;
+    if (fixture.status === 'finished') return kickoff <= now && now - kickoff <= 36 * 60 * 60 * 1000;
+    return kickoff >= now - 2 * 60 * 60 * 1000;
+  });
+
+  if (currentFixtures.length === 0) return null;
 
   return (
     <div style={{ background: card, border: `1px solid ${border}`, borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
       <div style={{ padding: '10px 14px', background: G.green, fontSize: 13, fontWeight: 800, color: '#fff' }}>⚽ Fixtures &amp; Scores</div>
-      {fixtures.map((f) => (
+      {currentFixtures.map((f) => (
         <div key={f.id} style={{ padding: '10px 14px', borderBottom: `1px solid ${border}` }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: text, flex: 1 }}>{f.home_team}</div>
