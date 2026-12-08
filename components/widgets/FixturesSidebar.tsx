@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Fixture } from '@/lib/fixtures';
+import { Fixture, isFreshFixture } from '@/lib/fixtures';
 import { G } from '@/lib/theme';
 import { useTheme } from '../ThemeProvider';
 
@@ -26,14 +26,7 @@ export default function FixturesSidebar() {
       });
   }, []);
 
-  const now = Date.now();
-  const currentFixtures = fixtures.filter((fixture) => {
-    if (fixture.status === 'live') return true;
-    const kickoff = fixture.kickoff_display ? Date.parse(fixture.kickoff_display) : NaN;
-    if (!Number.isFinite(kickoff)) return false;
-    if (fixture.status === 'finished') return kickoff <= now && now - kickoff <= 36 * 60 * 60 * 1000;
-    return kickoff >= now - 2 * 60 * 60 * 1000;
-  });
+  const currentFixtures = fixtures.filter((fixture) => isFreshFixture(fixture));
 
   if (currentFixtures.length === 0) return null;
 

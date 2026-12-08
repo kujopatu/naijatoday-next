@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
-import { Fixture } from '@/lib/fixtures';
+import { Fixture, isFreshFixture } from '@/lib/fixtures';
 import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
@@ -35,7 +35,7 @@ export default async function ScoresPage() {
             Scores across every league we&apos;re covering — updated as matches happen.
           </div>
         </div>
-        <FixturesList fixtures={(fixtures ?? []) as Fixture[]} />
+        <FixturesList fixtures={((fixtures ?? []) as Fixture[]).filter((fixture) => isFreshFixture(fixture))} />
       </div>
     </>
   );
