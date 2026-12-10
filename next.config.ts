@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/article/how-to-apply-for-nelfund-student-loan-in-2026-complete-step-by-step-guide-74110b",
+        destination: "/article/education/how-to-apply-for-the-nelfund-student-loan-a-guide-for-nigerian-students-74110b",
+        permanent: true,
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
@@ -80,7 +85,7 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/article/jobs/top-graduate-trainee-programmes-in-nigeria-and-how-to-get-in-04b63a",
-        destination: "/article/jobs/22-graduate-trainee-programmes-in-12-weeks-what-nigerias-2027-hiring-season-is-t-a7ea09",
+        destination: "/article/jobs/22-graduate-trainee-programmes-in-12-weeks-what-nigerias-2027-hiring-season-is-telling-nigerians-2027-a7ea09",
         permanent: true,
       },
       {
