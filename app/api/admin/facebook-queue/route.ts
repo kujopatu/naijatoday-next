@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { ADMIN_EMAIL } from '@/lib/auth';
 
@@ -73,8 +73,20 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json() as { id?: unknown; action?: unknown };
     if (body.action === 'refresh_site_stats') {
-      revalidateTag('site-header-stats', { expire: 0 });
-      return NextResponse.json({ success: true, refreshed: 'site-header-stats' });
+      const tags = [
+        'site-header-stats',
+        'published-category-counts',
+        'published-category-names',
+        'recent-published-posts',
+        'published-posts',
+      ];
+      for (const tag of tags) revalidateTag(tag, { expire: 0 });
+      revalidatePath('/', 'page');
+      revalidatePath('/category/[slug]', 'page');
+      revalidatePath('/sitemap.xml');
+      revalidatePath('/news-sitemap.xml');
+      revalidatePath('/feed.xml');
+      return NextResponse.json({ success: true, refreshed: tags });
     }
     const id = String(body.id || '').trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {

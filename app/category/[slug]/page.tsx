@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { CATEGORIES } from '@/lib/theme';
@@ -38,26 +37,15 @@ function categoryValues(name: string) {
   return name === 'National' ? ['National', 'Nigeria', 'News', 'National News'] : [name];
 }
 
-const getCategoryArticleCount = (category: string) => unstable_cache(
-  async () => {
-    const { count, error } = await supabase
-      .from('posts')
-      .select('id', { count: 'exact', head: true })
-      .eq('published', true)
-      .in('category', categoryValues(category));
-    if (error) return null;
-    return count ?? 0;
-  },
-  ['naijatoday-category-count-v1', category],
-  { revalidate: 3600, tags: ['published-category-counts'] }
-)();
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const cat = findCategoryBySlug(slug);
   if (!cat) return {};
 
-  const count = await getCategoryArticleCount(cat.name);
+  const publishedCategories = await getPublishedCategoryNames().catch(() => null);
+  const hasEnoughPublishedStories = publishedCategories
+    ? publishedCategories.includes(cat.name)
+    : true;
 
   const title = `${cat.name} News — NaijaToday`;
   const description = `Latest ${cat.name} news, updates and stories from Nigeria — NaijaToday.`;
@@ -66,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: `${SITE_URL}/category/${categorySlug(cat.name)}` },
     openGraph: { title, description, type: 'website', url: `${SITE_URL}/category/${categorySlug(cat.name)}` },
-    ...(count !== null && count < 3 ? { robots: { index: false, follow: true } } : {}),
+    ...(!hasEnoughPublishedStories ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

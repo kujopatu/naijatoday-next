@@ -191,6 +191,10 @@ export default function AdminPanel() {
   const [articleCategoryFilter, setArticleCategoryFilter] = useState('all');
   const [articleSort, setArticleSort] = useState<'newest' | 'oldest' | 'most-viewed' | 'title'>('newest');
   const [articleSearch, setArticleSearch] = useState('');
+  const [shortArticleQueue, setShortArticleQueue] = useState<{ id: string; title: string; category: string | null; word_count: number; published_at: string | null }[]>([]);
+  const [shortArticleQueueLoading, setShortArticleQueueLoading] = useState(false);
+  const [shortArticleQueueError, setShortArticleQueueError] = useState('');
+  const shortArticleQueueLoadedAtRef = useRef(0);
   const [facebookGroupDraft, setFacebookGroupDraft] = useState<{ title: string; text: string } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [subscriberCount, setSubscriberCount] = useState<number | null>(null);
@@ -295,6 +299,19 @@ export default function AdminPanel() {
     .replace(/\s+/g, ' ')
     .trim();
   const articleWordCount = articlePlainText ? articlePlainText.split(' ').length : 0;
+  const formTagsForLinks = new Set(form.tags.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean));
+  const internalLinkSuggestions = posts
+    .filter((post) => post.id !== editId && post.published !== false)
+    .map((post) => ({
+      post,
+      score: (post.tags ?? []).filter((tag) => formTagsForLinks.has(String(tag).toLowerCase())).length * 10
+        + (post.category?.toLowerCase() === form.category?.toLowerCase() ? 6 : 0),
+    }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || new Date(b.post.created_at).getTime() - new Date(a.post.created_at).getTime())
+    .slice(0, 4)
+    .map((item) => item.post);
+
   const publishChecks = [
     { label: 'Headline added', detail: form.title.trim() ? `${form.title.trim().length} characters` : 'Add an article headline', ok: Boolean(form.title.trim()) },
     { label: 'Homepage summary added', detail: form.excerpt.trim() ? `${form.excerpt.trim().length} characters` : 'Add a short summary', ok: Boolean(form.excerpt.trim()) },
@@ -359,6 +376,31 @@ export default function AdminPanel() {
     if (isAdmin && activeSection === 'overview') loadSubscriberCount(true);
     if (activeSection === 'moderators') loadModerators();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, isAdmin]);
+
+  useEffect(() => {
+    if (activeSection !== 'manage' || !isAdmin) return;
+    if (shortArticleQueueLoadedAtRef.current && Date.now() - shortArticleQueueLoadedAtRef.current < 300_000) return;
+    let active = true;
+    setShortArticleQueueLoading(true);
+    setShortArticleQueueError('');
+    supabase.rpc('admin_short_article_review_queue', { p_limit: 50 })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setShortArticleQueueError(error.message || 'Could not load the short-article review queue.');
+          return;
+        }
+        setShortArticleQueue(Array.isArray(data) ? data : []);
+        shortArticleQueueLoadedAtRef.current = Date.now();
+      })
+      .catch((error) => {
+        if (active) setShortArticleQueueError(error instanceof Error ? error.message : 'Could not load the short-article review queue.');
+      })
+      .finally(() => {
+        if (active) setShortArticleQueueLoading(false);
+      });
+    return () => { active = false; };
   }, [activeSection, isAdmin]);
 
   const loadActivityCentre = async () => {
@@ -1381,6 +1423,37 @@ export default function AdminPanel() {
           </label>
           <RichTextEditor key={editId || 'new'} value={form.content} onChange={(html) => setForm((f) => ({ ...f, content: html }))} />
 
+          {!isWriter && internalLinkSuggestions.length > 0 && (
+            <section aria-label="Internal link suggestions" style={{ border: `1px solid ${border}`, borderRadius: 10, padding: 14, margin: '12px 0 18px', background: darkMode ? '#111925' : '#f7f9fc' }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: text, marginBottom: 4 }}>🔗 Suggested internal links</div>
+              <div style={{ fontSize: 11, color: muted, marginBottom: 10 }}>Relevant published NaijaToday stories based on this article's category and tags. Add only links that genuinely support the paragraph.</div>
+              {internalLinkSuggestions.map((suggestion) => {
+                const href = postPath(suggestion);
+                const alreadyLinked = form.content.includes(href);
+                const safeTitle = suggestion.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                return (
+                  <div key={suggestion.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${border}` }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 650, color: text }}>{suggestion.title}</div>
+                      <div style={{ fontSize: 10, color: muted }}>{suggestion.category || 'News'}</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={alreadyLinked}
+                      onClick={() => setForm((current) => ({
+                        ...current,
+                        content: current.content + `\n<p>Related coverage: <a href="${href}">${safeTitle}</a>.</p>`,
+                      }))}
+                      style={{ flexShrink: 0, border: `1px solid ${border}`, borderRadius: 7, background: alreadyLinked ? 'transparent' : G.green + '18', color: alreadyLinked ? muted : G.green, padding: '6px 9px', fontSize: 11, fontWeight: 700, cursor: alreadyLinked ? 'default' : 'pointer' }}
+                    >
+                      {alreadyLinked ? 'Added' : 'Insert link'}
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
           <label style={{ fontSize: 13, fontWeight: 600, color: muted, display: 'block', marginBottom: 6 }}>
             Tags <span style={{ fontWeight: 400 }}>(comma-separated — helps with related articles &amp; discovery)</span>
           </label>
@@ -1518,6 +1591,41 @@ export default function AdminPanel() {
               🔄 Refresh
             </button>
           </div>
+
+          {isAdmin && (
+            <section aria-label="Short article editorial review queue" style={{ border: `1px solid ${border}`, borderRadius: 10, padding: 14, marginBottom: 16, background: darkMode ? '#111925' : '#f7f9fc' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: text }}>📝 Short-article review queue</div>
+                <span style={{ fontSize: 11, fontWeight: 700, color: shortArticleQueue.length ? G.gold : G.green }}>
+                  {shortArticleQueueLoading ? 'Checking…' : `${shortArticleQueue.length} articles under 600 words`}
+                </span>
+              </div>
+              <div style={{ fontSize: 11, color: muted, marginBottom: 10 }}>Review these articles for missing context or reporting. Expand only when additional verified information adds value; short stories are not automatically defective.</div>
+              {shortArticleQueueError ? (
+                <div style={{ fontSize: 12, color: G.red }}>{shortArticleQueueError}</div>
+              ) : shortArticleQueue.length === 0 && !shortArticleQueueLoading ? (
+                <div style={{ fontSize: 12, color: muted }}>No short published articles are currently in the review queue.</div>
+              ) : shortArticleQueue.slice(0, 12).map((item) => {
+                const matchingPost = posts.find((post) => post.id === item.id);
+                return (
+                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${border}` }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 650, color: text }}>{item.title}</div>
+                      <div style={{ fontSize: 10, color: muted }}>{item.category || 'News'} · {item.word_count.toLocaleString()} words</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!matchingPost}
+                      onClick={() => matchingPost && handleEdit(matchingPost)}
+                      style={{ flexShrink: 0, border: `1px solid ${border}`, borderRadius: 7, background: 'transparent', color: matchingPost ? G.green : muted, padding: '6px 10px', fontSize: 11, fontWeight: 700, cursor: matchingPost ? 'pointer' : 'default' }}
+                    >
+                      Review
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
+          )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
             <input

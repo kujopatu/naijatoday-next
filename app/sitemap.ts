@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { categorySlug, postPath } from '@/lib/posts';
 import { SITE_URL } from '@/lib/site';
 
-export const revalidate = 3600;
+export const revalidate = 600;
 
 type Freq = NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>;
 const STATIC: [string, Freq, number][] = [

@@ -4,7 +4,7 @@ import { SITE_URL } from '@/lib/site';
 
 // Google News sitemap: only articles from the last 2 days, as Google requires.
 // Replaces the old site's /news-sitemap.xml Netlify function.
-export const revalidate = 600;
+export const revalidate = 300;
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
@@ -16,11 +16,13 @@ export async function GET() {
     const { data } = await supabase
       .from('posts').select('id, title, category, created_at, published_at')
       .eq('published', true)
-      // Use creation time as the conservative publication-window guard. The
-      // published_at field can be refreshed when legacy drafts are republished.
-      // This prevents old articles from re-entering Google's 48-hour News window.
-      .gte('created_at', since)
-      .order('created_at', { ascending: false }).limit(1000);
+      // Use the actual publication timestamp so scheduled drafts appear in the
+      // News sitemap when they go live. Legacy rows without published_at fall
+      // back to created_at and remain inside the same 48-hour publication window.
+      .or(`published_at.gte.${since},and(published_at.is.null,created_at.gte.${since})`)
+      .order('published_at', { ascending: false, nullsFirst: false })
+      .order('created_at', { ascending: false })
+      .limit(1000);
     posts = data ?? [];
   } catch { /* serve an empty, valid sitemap */ }
 
