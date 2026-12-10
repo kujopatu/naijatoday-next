@@ -6,9 +6,9 @@ export function slugify(title: string | null | undefined): string {
   if (!title) return 'article';
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[^a-z0-9\\s-]/g, '')
     .trim()
-    .replace(/\s+/g, '-')
+    .replace(/\\s+/g, '-')
     .replace(/-+/g, '-')
     .slice(0, 80);
 }
@@ -18,9 +18,9 @@ export function categorySlug(category: string | null | undefined): string {
   return (
     String(category)
       .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/[^a-z0-9\\s-]/g, '')
       .trim()
-      .replace(/\s+/g, '-')
+      .replace(/\\s+/g, '-')
       .replace(/-+/g, '-') || 'news'
   );
 }
@@ -31,19 +31,16 @@ export function postPath(post: Pick<Post, 'id' | 'title' | 'category'>): string 
   ).slice(-6)}`;
 }
 
-// React cache deduplicates metadata and page-render lookups within one request.
-export const getPostBySlug = cache(async function getPostBySlug(
-  categoryParam: string,
+// Look up a published article by its stable UUID suffix. The suffix remains
+// valid when an article's title or category changes, so legacy URLs can be
+// redirected to the current canonical path instead of returning a false 404.
+export const getPostByIdSuffix = cache(async function getPostByIdSuffix(
   slugParam: string
 ): Promise<Post | null> {
   const idSuffix = slugParam.slice(-6).toLowerCase();
-  if (idSuffix.length !== 6) return null;
+  if (!/^[0-9a-f]{6}$/.test(idSuffix)) return null;
 
   try {
-    // Fetch the article in the suffix lookup itself. The previous two-step
-    // lookup fetched id/category first, then made a second request for the
-    // complete row. Published suffixes were checked for collisions before
-    // this change; retain the category and UUID-suffix validation regardless.
     const loadCandidates = unstable_cache(
       async () => {
         const { data, error } = await supabase
@@ -62,16 +59,22 @@ export const getPostBySlug = cache(async function getPostBySlug(
     if (!candidates) return null;
 
     const match = candidates.find(
-      (p) =>
-        categorySlug(p.category) === categoryParam &&
-        String(p.id).slice(-6).toLowerCase() === idSuffix
+      (post) => String(post.id).slice(-6).toLowerCase() === idSuffix
     );
-    if (!match) return null;
-
-    return match as Post;
+    return (match as Post | undefined) ?? null;
   } catch {
     return null;
   }
+});
+
+// Keep the existing category/slug route API. Resolve by the stable suffix,
+// then let ArticlePage permanently redirect any old category or title to the
+// one canonical URL generated from the current database record.
+export const getPostBySlug = cache(async function getPostBySlug(
+  _categoryParam: string,
+  slugParam: string
+): Promise<Post | null> {
+  return getPostByIdSuffix(slugParam);
 });
 
 export async function getAllPublishedPostPaths() {
