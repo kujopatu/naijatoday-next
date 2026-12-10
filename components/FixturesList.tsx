@@ -18,6 +18,17 @@ function dayStart(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+function matchState(fixture: Fixture, now = Date.now()): 'upcoming' | 'live' | 'finished' | 'pending' {
+  const hasScore = fixture.home_score !== null && fixture.away_score !== null;
+  if (hasScore) return 'finished';
+  if (fixture.status === 'live') return 'live';
+  if (fixture.kickoff_at) {
+    const kickoff = Date.parse(fixture.kickoff_at);
+    if (Number.isFinite(kickoff) && kickoff < now) return 'pending';
+  }
+  return fixture.status === 'finished' ? 'pending' : 'upcoming';
+}
+
 function initials(name: string): string {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? '').join('').toUpperCase();
 }
@@ -46,15 +57,16 @@ function Team({ name, align }: { name: string; align: 'left' | 'right' }) {
 }
 
 function MatchCard({ fixture, featured = false }: { fixture: Fixture; featured?: boolean }) {
-  const finished = fixture.status === 'finished';
-  const live = fixture.status === 'live';
+  const state = matchState(fixture);
+  const finished = state === 'finished';
+  const live = state === 'live';
   const hasScore = fixture.home_score !== null && fixture.away_score !== null;
   return (
     <article className={featured ? 'nt-match-card nt-featured-match' : 'nt-match-card'}>
       <div className="nt-match-topline">
         <span className="nt-competition">{fixture.competition || 'Other competition'}</span>
         <span className={live ? 'nt-status nt-status-live' : finished ? 'nt-status nt-status-finished' : 'nt-status'}>
-          {live ? '● Live' : finished ? 'Full time' : 'Upcoming'}
+          {live ? '● Live' : finished ? 'Full time' : state === 'pending' ? 'Result pending' : 'Upcoming'}
         </span>
       </div>
       <div className="nt-match-teams">
@@ -95,8 +107,9 @@ export default function FixturesList({ fixtures }: { fixtures: Fixture[] }) {
     const term = search.trim().toLowerCase();
 
     return fixtures.filter((fixture) => {
-      if (matchView === 'fixtures' && fixture.status !== 'upcoming') return false;
-      if (matchView === 'results' && fixture.status !== 'finished') return false;
+      const state = matchState(fixture, now.getTime());
+      if (matchView === 'fixtures' && state !== 'upcoming') return false;
+      if (matchView === 'results' && state !== 'finished') return false;
       if (competition !== 'all' && (fixture.competition || 'Other') !== competition) return false;
       if (term && !`${fixture.home_team} ${fixture.away_team} ${fixture.competition || ''}`.toLowerCase().includes(term)) return false;
       if (dateView !== 'all') {
@@ -112,12 +125,12 @@ export default function FixturesList({ fixtures }: { fixtures: Fixture[] }) {
     }).sort((a, b) => {
       const aTime = a.kickoff_at ? Date.parse(a.kickoff_at) : Number.MAX_SAFE_INTEGER;
       const bTime = b.kickoff_at ? Date.parse(b.kickoff_at) : Number.MAX_SAFE_INTEGER;
-      return aTime - bTime;
+      return matchView === 'results' ? bTime - aTime : aTime - bTime;
     });
   }, [fixtures, matchView, dateView, competition, search]);
 
   const nextMatch = matchView !== 'results'
-    ? filtered.find((fixture) => fixture.status === 'upcoming' && fixture.kickoff_at && Date.parse(fixture.kickoff_at) >= Date.now())
+    ? filtered.find((fixture) => matchState(fixture) === 'upcoming' && fixture.kickoff_at && Date.parse(fixture.kickoff_at) >= Date.now())
     : undefined;
   const listFixtures = filtered.filter((fixture) => fixture.id !== nextMatch?.id);
   const grouped = useMemo(() => {
@@ -224,8 +237,14 @@ export default function FixturesList({ fixtures }: { fixtures: Fixture[] }) {
       )) : (
         <div className="nt-empty">
           <div style={{ fontSize: 25, marginBottom: 7 }}>⚽</div>
-          <div style={{ fontWeight: 800, color: text, marginBottom: 4 }}>No matches found</div>
-          <div style={{ fontSize: 12 }}>Try another date, competition or search term.</div>
+          <div style={{ fontWeight: 800, color: text, marginBottom: 4 }}>
+            {matchView === 'results' ? 'No verified results available yet' : 'No matches found'}
+          </div>
+          <div style={{ fontSize: 12 }}>
+            {matchView === 'results'
+              ? 'The current free data source has not supplied scores for the recent matches. We will show results when verified scores become available.'
+              : 'Try another date, competition or search term.'}
+          </div>
         </div>
       )}
 
