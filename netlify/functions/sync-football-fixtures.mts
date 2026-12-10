@@ -15,7 +15,7 @@ type OpenFootballMatch = {
   team1?: string;
   team2?: string;
   round?: string;
-  score?: { ft?: number[]; ht?: number[] };
+  score?: { ft?: number[]; ht?: number[] } | number[];
 };
 
 function slugPart(value: string) {
@@ -67,9 +67,10 @@ async function fetchLeagueFixtures(
   return payload.matches.flatMap((match, index) => {
     if (!match.date || !/^\d{4}-\d{2}-\d{2}$/.test(match.date) || !match.team1 || !match.team2) return [];
     const kickoffAt = kickoffToUtc(match.date, match.time, league.timeZone);
-    const fullTime = Array.isArray(match.score?.ft)
-      && Number.isInteger(match.score.ft[0]) && Number.isInteger(match.score.ft[1])
-      ? match.score.ft : null;
+    const fullTimeScore = Array.isArray(match.score) ? match.score : match.score?.ft;
+    const fullTime = Array.isArray(fullTimeScore)
+      && Number.isInteger(fullTimeScore[0]) && Number.isInteger(fullTimeScore[1])
+      ? fullTimeScore : null;
     const sourceFixtureId = `openfootball:${seasonStart}:${league.code}:${slugPart(match.team1)}:${slugPart(match.team2)}`;
     return [{
       source_fixture_id: sourceFixtureId,
