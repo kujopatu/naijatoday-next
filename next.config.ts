@@ -19,6 +19,16 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/article/the-owambe-economy-how-nigerian-parties-quietly-became-big-business-4ad4bb",
+        destination: "/article/business/the-owambe-economy-how-nigerian-celebrations-support-small-businesses-4ad4bb",
+        permanent: true,
+      },
+      {
+        source: "/nigeria-inflation-rate-may-2026-food-prices",
+        destination: "/article/lifestyle/nigerias-inflation-rises-to-1593-in-may-but-your-market-bag-still-feels-lighter-0f36bc",
+        permanent: true,
+      },
+      {
         source: "/article/how-to-link-bvn-to-nin-in-2026-fix-a-restricted-account-fast-4e3945",
         destination: "/article/technology/bvn-and-nin-in-nigeria-what-the-cbn-rules-mean-for-bank-accounts-in-2026-4e3945",
         permanent: true,
