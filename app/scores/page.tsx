@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ScoresPage() {
-  const fixtureWindowStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const fixtureWindowStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
   const fixtureWindowEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
   const [{ data: fixtures }, { count: articleCount }, { count: memberCount }] = await Promise.all([
     supabase.from('fixtures').select('*').eq('active', true)
