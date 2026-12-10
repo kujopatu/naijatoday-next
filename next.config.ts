@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/article/how-to-link-bvn-to-nin-in-2026-fix-a-restricted-account-fast-4e3945",
+        destination: "/article/technology/bvn-and-nin-in-nigeria-what-the-cbn-rules-mean-for-bank-accounts-in-2026-4e3945",
+        permanent: true,
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
