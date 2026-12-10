@@ -54,7 +54,7 @@ function plainText(value: string | null | undefined) {
     .replace(/\s+/g, ' ').trim();
 }
 
-export async function publishFacebookQueue(supabase: any) {
+export async function publishFacebookQueue(supabase: any, queueItemId?: string) {
   const pageId = process.env.META_PAGE_ID;
   const pageToken = process.env.META_PAGE_ACCESS_TOKEN;
   if (!pageId || !pageToken) {
@@ -121,9 +121,11 @@ export async function publishFacebookQueue(supabase: any) {
   await supabase.from('facebook_publish_queue').update({ status: 'pending' })
     .eq('status', 'processing').or('last_attempt_at.is.null,last_attempt_at.lt.' + staleProcessingBefore);
 
-  const { data: queue, error: queueError } = await supabase.from('facebook_publish_queue')
+  let queueQuery = supabase.from('facebook_publish_queue')
     .select('id,content_type,content_id,attempts,last_attempt_at')
-    .eq('status', 'pending')
+    .eq('status', 'pending');
+  if (queueItemId) queueQuery = queueQuery.eq('id', queueItemId);
+  const { data: queue, error: queueError } = await queueQuery
     .order('created_at', { ascending: true })
     .limit(1);
 
