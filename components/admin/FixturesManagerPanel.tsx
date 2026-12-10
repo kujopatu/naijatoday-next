@@ -139,13 +139,20 @@ export default function FixturesManagerPanel() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this fixture?')) return;
-    const { error } = await supabase.from('fixtures').delete().eq('id', id);
+    const fixture = fixtures.find((item) => item.id === id);
+    const isSynced = Boolean(fixture?.source_fixture_id);
+    const confirmation = isSynced
+      ? 'Hide this automatically synced fixture? It will stay hidden during future syncs.'
+      : 'Delete this fixture?';
+    if (!window.confirm(confirmation)) return;
+    const { error } = isSynced
+      ? await supabase.from('fixtures').update({ active: false }).eq('id', id)
+      : await supabase.from('fixtures').delete().eq('id', id);
     if (error) {
-      showToast('Delete failed: ' + error.message);
+      showToast((isSynced ? 'Hide' : 'Delete') + ' failed: ' + error.message);
       return;
     }
-    showToast('Fixture deleted');
+    showToast(isSynced ? 'Synced fixture hidden' : 'Fixture deleted');
     loadFixtures();
   };
 
@@ -154,20 +161,25 @@ export default function FixturesManagerPanel() {
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (!window.confirm(`Delete ${selectedIds.length} selected fixture(s)? This cannot be undone.`)) return;
+    const selectedFixtures = fixtures.filter((fixture) => selectedIds.includes(fixture.id));
+    const syncedIds = selectedFixtures.filter((fixture) => fixture.source_fixture_id).map((fixture) => fixture.id);
+    const manualIds = selectedFixtures.filter((fixture) => !fixture.source_fixture_id).map((fixture) => fixture.id);
+    if (!window.confirm(`Remove ${selectedIds.length} selected fixture(s)? Automatically synced fixtures will be hidden; manual fixtures will be deleted.`)) return;
     setBulkDeleting(true);
     try {
-      const { error } = await supabase.from('fixtures').delete().in('id', selectedIds);
-      if (error) {
-        showToast('Bulk delete failed: ' + error.message);
-        setBulkDeleting(false);
-        return;
+      if (syncedIds.length) {
+        const { error } = await supabase.from('fixtures').update({ active: false }).in('id', syncedIds);
+        if (error) throw error;
       }
-      showToast(`🗑️ Deleted ${selectedIds.length} fixture(s)`);
+      if (manualIds.length) {
+        const { error } = await supabase.from('fixtures').delete().in('id', manualIds);
+        if (error) throw error;
+      }
+      showToast(`Removed ${selectedIds.length} fixture(s); synced entries remain hidden.`);
       setSelectedIds([]);
       loadFixtures();
-    } catch {
-      showToast('Connection error during bulk delete');
+    } catch (error) {
+      showToast('Bulk removal failed: ' + (error instanceof Error ? error.message : 'Connection error'));
     }
     setBulkDeleting(false);
   };

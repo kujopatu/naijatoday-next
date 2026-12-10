@@ -82,7 +82,6 @@ async function fetchLeagueFixtures(
       away_score: fullTime ? fullTime[1] : null,
       status: fullTime ? 'finished' : 'upcoming',
       sort_order: league.order * 10000 + index,
-      active: true,
       updated_at: now,
     }];
   });
