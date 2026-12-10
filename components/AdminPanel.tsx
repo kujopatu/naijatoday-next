@@ -384,8 +384,9 @@ export default function AdminPanel() {
     let active = true;
     setShortArticleQueueLoading(true);
     setShortArticleQueueError('');
-    supabase.rpc('admin_short_article_review_queue', { p_limit: 50 })
-      .then(({ data, error }) => {
+    const loadShortArticleQueue = async () => {
+      try {
+        const { data, error } = await supabase.rpc('admin_short_article_review_queue', { p_limit: 50 });
         if (!active) return;
         if (error) {
           setShortArticleQueueError(error.message || 'Could not load the short-article review queue.');
@@ -393,13 +394,15 @@ export default function AdminPanel() {
         }
         setShortArticleQueue(Array.isArray(data) ? data : []);
         shortArticleQueueLoadedAtRef.current = Date.now();
-      })
-      .catch((error) => {
-        if (active) setShortArticleQueueError(error instanceof Error ? error.message : 'Could not load the short-article review queue.');
-      })
-      .finally(() => {
+      } catch (error: unknown) {
+        if (active) {
+          setShortArticleQueueError(error instanceof Error ? error.message : 'Could not load the short-article review queue.');
+        }
+      } finally {
         if (active) setShortArticleQueueLoading(false);
-      });
+      }
+    };
+    void loadShortArticleQueue();
     return () => { active = false; };
   }, [activeSection, isAdmin]);
 
