@@ -584,6 +584,28 @@ export default function AdminPanel() {
         postId = data?.[0]?.id ?? null;
       }
 
+      if (!isWriter && publish) {
+        // Refresh the shared homepage statistics cache immediately after a published article is saved.
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.access_token) {
+            const refreshResponse = await fetch('/api/admin/facebook-queue', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + session.access_token,
+              },
+              body: JSON.stringify({ action: 'refresh_site_stats' }),
+            });
+            if (!refreshResponse.ok) {
+              console.warn('Homepage statistics cache refresh was not confirmed:', await refreshResponse.text());
+            }
+          }
+        } catch (refreshError) {
+          console.warn('Homepage statistics cache refresh failed:', refreshError);
+        }
+      }
+
       if (postId) {
         if (pollQuestion.trim() && validPollOptions.length >= 2) {
           const { data: existing } = await supabase.from('polls').select('id').eq('post_id', postId).limit(1);
