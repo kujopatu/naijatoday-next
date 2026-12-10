@@ -115,44 +115,8 @@ export async function publishFacebookQueue(supabase: any) {
     await recordPublishingEvent(supabase, 'facebook_expired_token_items_restore_failed', restoreError.message, true);
   }
 
-  // Publishing guardrails: minimum 15-minute spacing, at most 4 posts in
-  // any rolling hour, and at most 20 posts in any rolling 24-hour period.
-  const nowMs = Date.now();
-  const nowIso = new Date(nowMs).toISOString();
-  const hourAgo = new Date(nowMs - 60 * 60 * 1000).toISOString();
-  const dayAgo = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
-  const [latestResult, hourlyResult, dailyResult] = await Promise.all([
-    supabase.from('facebook_publish_queue')
-      .select('published_at').eq('status', 'published').not('published_at', 'is', null)
-      .order('published_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('facebook_publish_queue')
-      .select('id', { count: 'exact', head: true }).eq('status', 'published')
-      .gte('published_at', hourAgo),
-    supabase.from('facebook_publish_queue')
-      .select('id', { count: 'exact', head: true }).eq('status', 'published')
-      .gte('published_at', dayAgo),
-  ]);
-  const limitError = latestResult.error || hourlyResult.error || dailyResult.error;
-  if (limitError) {
-    console.error('Could not verify Facebook publishing limits; skipping this run:', limitError.message);
-    await recordPublishingEvent(supabase, 'facebook_publishing_limit_check_failed', limitError.message, true);
-    return { published: 0, failed: 0, skipped: true };
-  }
-  const latestPublished = latestResult.data;
-  const hourlyPublished = hourlyResult.count || 0;
-  const dailyPublished = dailyResult.count || 0;
-  if (latestPublished?.published_at && nowMs - new Date(latestPublished.published_at).getTime() < 15 * 60 * 1000) {
-    console.log('Facebook publishing paused: minimum 15-minute spacing has not elapsed.');
-    return { published: 0, failed: 0, skipped: true };
-  }
-  if (hourlyPublished >= 4) {
-    console.log('Facebook publishing paused: rolling hourly limit of 4 posts reached.');
-    return { published: 0, failed: 0, skipped: true };
-  }
-  if (dailyPublished >= 20) {
-    console.log('Facebook publishing paused: rolling 24-hour limit of 20 posts reached.');
-    return { published: 0, failed: 0, skipped: true };
-  }
+  // No application-level publishing caps. Meta's own platform limits still apply.
+  // A pending row is claimed atomically below by changing pending -> processing.
   const staleProcessingBefore = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   await supabase.from('facebook_publish_queue').update({ status: 'pending' })
     .eq('status', 'processing').or('last_attempt_at.is.null,last_attempt_at.lt.' + staleProcessingBefore);
@@ -173,12 +137,7 @@ export async function publishFacebookQueue(supabase: any) {
   let failed = 0;
 
   for (const item of queue || []) {
-    // Back off repeated transient failures instead of retrying on every 5-minute run.
-    const priorAttempts = Number(item.attempts || 0);
-    const retryDelayMinutes = priorAttempts <= 0 ? 0 : priorAttempts === 1 ? 5 : priorAttempts === 2 ? 15 : 30;
-    const lastAttempt = item.last_attempt_at ? new Date(item.last_attempt_at).getTime() : 0;
-    if (retryDelayMinutes > 0 && lastAttempt && Date.now() - lastAttempt < retryDelayMinutes * 60 * 1000) continue;
-
+    // Retry pending items on the next worker run; no application-level delay.
     try {
       const nextAttempt = Number(item.attempts || 0) + 1;
       const { data: claimed, error: claimError } = await supabase.from('facebook_publish_queue')
