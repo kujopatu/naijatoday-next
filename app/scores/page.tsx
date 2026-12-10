@@ -10,8 +10,8 @@ import FixturesList from '@/components/FixturesList';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'Live Scores & Fixtures — NaijaToday',
-  description: "Scores across every league we're covering — updated as matches happen.",
+  title: 'Fixtures & Results — NaijaToday Sports',
+  description: 'Follow upcoming football fixtures and results across the competitions covered by NaijaToday.',
 };
 
 export default async function ScoresPage() {
@@ -31,20 +31,9 @@ export default async function ScoresPage() {
       <SiteHeader articleCount={articleCount ?? 0} memberCount={memberCount ?? null} />
       <BreakingNewsBar />
       <CategoryPills />
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px' }}>
-        <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <div style={{ fontSize: 28, fontWeight: 700, fontFamily: 'Georgia,serif', marginBottom: 8 }}>
-            ⚽ Live Scores &amp; Fixtures
-          </div>
-          <div style={{ fontSize: 14, color: '#8892a4' }}>
-            Scores across every league we&apos;re covering — updated as matches happen.
-          </div>
-        </div>
+      <main style={{ maxWidth: 1180, margin: '0 auto', padding: '24px 16px 36px' }}>
         <FixturesList fixtures={((fixtures ?? []) as Fixture[]).filter((fixture) => isFreshFixture(fixture))} />
-        <p style={{ textAlign: 'center', fontSize: 11, color: '#8892a4', marginTop: 12 }}>
-          Major European league fixtures and results: OpenFootball (CC0), refreshed daily when source data changes. Scores are not live.
-        </p>
-      </div>
+      </main>
     </>
   );
 }
