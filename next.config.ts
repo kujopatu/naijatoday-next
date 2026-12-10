@@ -5,11 +5,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/article/how-to-apply-for-nelfund-student-loan-in-2026-complete-step-by-step-guide-74110b",
-        destination: "/article/education/how-to-apply-for-the-nelfund-student-loan-a-guide-for-nigerian-students-74110b",
-        permanent: true,
-      },
-      {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
@@ -23,6 +18,31 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: "/article/how-to-apply-for-nelfund-student-loan-in-2026-complete-step-by-step-guide-74110b",
+        destination: "/article/education/how-to-apply-for-the-nelfund-student-loan-a-guide-for-nigerian-students-74110b",
+        permanent: true,
+      },
+      {
+        source: "/article/federal-government-recruitment-portals-in-nigeria-verified-official-list-2026-729de0",
+        destination: "/article/jobs/how-to-verify-federal-government-recruitment-in-nigeria-and-avoid-fake-job-links-729de0",
+        permanent: true,
+      },
+      {
+        source: "/article/why-your-nin-matters-more-than-ever-in-2026-and-what-happens-if-you-still-dont-h-5527d2",
+        destination: "/article/business/why-your-nin-matters-more-than-ever-in-2026-and-what-happens-if-you-still-dont-h-5527d2",
+        permanent: true,
+      },
+      {
+        source: "/article/federal-government-recruitment-in-nigeria-how-the-process-actually-works-92595b",
+        destination: "/article/jobs/federal-government-recruitment-in-nigeria-how-the-process-actually-works-92595b",
+        permanent: true,
+      },
+      {
+        source: "/article/how-how-to-check-waec-result-2026-complete-step-by-step-guide-c29b19",
+        destination: "/article/education/how-to-check-waec-result-2026-complete-step-by-step-guide-c29b19",
+        permanent: true,
+      },
       {
         source: "/article/the-owambe-economy-how-nigerian-parties-quietly-became-big-business-4ad4bb",
         destination: "/article/business/the-owambe-economy-how-nigerian-celebrations-support-small-businesses-4ad4bb",
