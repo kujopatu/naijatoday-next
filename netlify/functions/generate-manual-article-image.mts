@@ -29,24 +29,25 @@ export default async function generateManualArticleImage(request: Request) {
   try { body = await request.json(); } catch { return Response.json({ error: 'Invalid request.' }, { status: 400 }); }
 
   const title = String(body.title || '').trim().slice(0, 240);
-  const excerpt = String(body.excerpt || '').trim().slice(0, 250);
+  const excerpt = String(body.excerpt || '').trim().slice(0, 600);
   const content = String(body.content || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 250);
   const category = String(body.category || 'Nigeria').trim().slice(0, 80);
-  const customPrompt = String(body.custom_prompt || '').trim().slice(0, 800);
+  const customPrompt = String(body.custom_prompt || '').trim().slice(0, 300);
   if (!title && !customPrompt) return Response.json({ error: 'Enter an article headline or a custom image prompt.' }, { status: 400 });
 
   try {
     const prompt = [
-      'Create one premium editorial cover image for NaijaToday, a Nigerian digital news publication.',
-      'Landscape 16:9 composition for a professional news article hero image. Create a photorealistic editorial news photograph with believable real-world detail, natural human faces and skin texture, authentic clothing, accurate proportions, documentary camera perspective, natural lighting and subtle photographic depth.',
-      'Use generic, non-identifiable people only when needed. Do not imitate real identifiable people, politicians, celebrities, journalists, or copyrighted characters.',
-      'No cartoons, anime, illustrations, paintings, 3D renders, CGI, plastic-looking faces, exaggerated expressions, text, headlines, captions, logos, watermarks, fake newspaper layouts, graphic violence, injury, or weapons. Keep the image dignified and suitable for a general audience.',
-      'Category: ' + category,
-      title ? 'Headline: ' + title : '',
-      excerpt ? 'Summary: ' + excerpt : '',
-      customPrompt ? 'EDITOR IMAGE DIRECTION (follow this visual direction while keeping the image editorially appropriate): ' + customPrompt : '',
-      content ? 'Article context: ' + content : '',
-    ].filter(Boolean).join('\n').slice(0, 1950);
+      title ? 'STORY HEADLINE — PRIMARY SUBJECT: ' + title : '',
+      excerpt ? 'STORY SUMMARY — PRIMARY VISUAL SOURCE: ' + excerpt.slice(0, 500) : '',
+      content ? 'SUPPORTING ARTICLE DETAILS: ' + content.slice(0, 350) : '',
+      customPrompt ? 'EDITOR VISUAL DIRECTION (secondary to story accuracy): ' + customPrompt : '',
+      'Create a photorealistic editorial news photograph for NaijaToday. Clearly depict the specific subject, event, object, or action stated in the headline and summary.',
+      'Treat headline and summary as the source of truth. Category is secondary context only. Do not substitute generic Nigerian skylines, flags, crowds, offices, or politicians unless directly relevant to this story.',
+      'For policy, economic, or abstract stories without a verifiable scene, use a restrained symbolic editorial photograph tied to the named issue; do not invent a specific event or claim.',
+      'Landscape 16:9, one clear focal subject, natural documentary lighting and realistic details. Use generic non-identifiable people only when needed; do not imitate real identifiable people.',
+      'No text, captions, logos, watermarks, cartoons, illustrations, paintings, CGI, exaggerated expressions, graphic violence, injuries, or weapons.',
+      'Category (secondary context): ' + category,
+    ].filter(Boolean).join('\\n').slice(0, 1950);
 
     const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cloudflareAccountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`;
     const response = await fetch(endpoint, {

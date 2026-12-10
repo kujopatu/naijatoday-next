@@ -46,20 +46,16 @@ export default async function generateAiImageBackground(request: Request) {
 
   try {
     const prompt = [
-      'Create one premium editorial cover image for a Nigerian digital news publication called NaijaToday.',
-      'Landscape 16:9 composition, suitable for a professional news website article hero image.',
-      'Create an original, visually compelling scene that communicates the verified subject of the article.',
-      'Create a photorealistic editorial NEWS PHOTOGRAPH, not an illustration. Depict believable real-world scenes with natural human faces, realistic skin texture, authentic clothing, accurate proportions, documentary camera perspective, natural lighting and subtle photographic depth. Use generic, non-identifiable people when people are needed.',
-      'Do not depict or imitate a real identifiable person, public figure, politician, celebrity, journalist, or copyrighted character.',
-      'Do not include text, headlines, captions, logos, watermarks, or fake newspaper layouts.',
-      'Avoid cartoons, anime, illustration, painting, 3D renders, CGI, plastic-looking faces, exaggerated expressions, graphic violence, injury, weapons, and misleading visual claims. Keep the image neutral, dignified, and suitable for a general audience.',
-      'Category: ' + category,
-      'Headline: ' + title,
-      'Summary: ' + excerpt,
-      'Article context: ' + content.slice(0, 900),
-    ].join('\n').slice(0, 1950);
+      'STORY HEADLINE — PRIMARY SUBJECT: ' + title,
+      'STORY SUMMARY — PRIMARY VISUAL SOURCE: ' + excerpt.slice(0, 500),
+      'SUPPORTING ARTICLE DETAILS: ' + content.slice(0, 350),
+      'Create a photorealistic editorial news photograph for NaijaToday, a Nigerian digital news publication. The image must clearly depict the specific subject, event, object, or action stated in the headline and summary.',
+      'Treat the headline and summary as the source of truth. Category is secondary context only. Do not substitute a generic Nigerian skyline, flag, crowd, office, or politician unless the story specifically concerns it.',
+      'If the story is about a policy, economic trend, or abstract issue with no verifiable scene, create a restrained symbolic editorial photograph directly tied to the named issue. Do not invent a specific event or visual claim.',
+      'Landscape 16:9. One clear focal subject, believable documentary photography, natural lighting, authentic setting and clothing. Use generic non-identifiable people only when needed; never imitate an identifiable public figure or celebrity.',
+      'No text, captions, logos, watermarks, fake newspaper layouts, cartoons, illustrations, paintings, CGI, exaggerated expressions, graphic violence, injuries, or weapons.',
+    ].join('\\n').slice(0, 1950);
 
-    // Cloudflare Workers AI FLUX.1 schnell limits prompts to 2,048 characters.
     const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cloudflareAccountId)}/ai/run/@cf/black-forest-labs/flux-1-schnell`;
     const response = await fetch(endpoint, {
       method: 'POST',
