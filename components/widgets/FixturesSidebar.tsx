@@ -15,18 +15,23 @@ export default function FixturesSidebar() {
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
 
   useEffect(() => {
+    const windowStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const windowEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
     supabase
       .from('fixtures')
       .select('*')
       .eq('active', true)
+      .or(`kickoff_at.is.null,kickoff_at.gte.${windowStart}`)
+      .or(`kickoff_at.is.null,kickoff_at.lte.${windowEnd}`)
+      .order('kickoff_at', { ascending: true, nullsFirst: false })
       .order('sort_order', { ascending: true })
-      .limit(5)
+      .limit(40)
       .then(({ data, error }) => {
         if (!error && data) setFixtures(data as Fixture[]);
       });
   }, []);
 
-  const currentFixtures = fixtures.filter((fixture) => isFreshFixture(fixture));
+  const currentFixtures = fixtures.filter((fixture) => isFreshFixture(fixture)).slice(0, 5);
 
   if (currentFixtures.length === 0) return null;
 

@@ -40,9 +40,9 @@ export default function FixturesManagerPanel() {
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [editId, setEditId] = useState<number | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<FixtureForm>(emptyFixture);
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const inp: React.CSSProperties = {
@@ -138,7 +138,7 @@ export default function FixturesManagerPanel() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (id: string) => {
     if (!window.confirm('Delete this fixture?')) return;
     const { error } = await supabase.from('fixtures').delete().eq('id', id);
     if (error) {
@@ -149,7 +149,7 @@ export default function FixturesManagerPanel() {
     loadFixtures();
   };
 
-  const toggleSelect = (id: number) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const toggleSelect = (id: string) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const toggleSelectAll = () => setSelectedIds(selectedIds.length === fixtures.length ? [] : fixtures.map((f) => f.id));
 
   const handleBulkDelete = async () => {
