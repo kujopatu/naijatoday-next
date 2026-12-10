@@ -369,14 +369,15 @@ export default function AdminPanel() {
   };
 
   useEffect(() => {
-    // Load heavy admin data only for the section that actually needs it.
-    if (activeSection === 'overview' || activeSection === 'manage') {
+    // Load the article list where it is needed, including for contextual
+    // internal-link suggestions when an editor opens a new article directly.
+    if (activeSection === 'overview' || activeSection === 'manage' || (activeSection === 'new' && !isWriter)) {
       loadPosts(activeSection === 'overview', true);
     }
     if (isAdmin && activeSection === 'overview') loadSubscriberCount(true);
     if (activeSection === 'moderators') loadModerators();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSection, isAdmin]);
+  }, [activeSection, isAdmin, isWriter]);
 
   useEffect(() => {
     if (activeSection !== 'manage' || !isAdmin) return;
