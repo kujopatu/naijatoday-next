@@ -19,8 +19,7 @@ export default async function ScoresPage() {
   const fixtureWindowEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
   const [{ data: fixtures }, { count: articleCount }, { count: memberCount }] = await Promise.all([
     supabase.from('fixtures').select('*').eq('active', true)
-      .or(`kickoff_at.is.null,kickoff_at.gte.${fixtureWindowStart}`)
-      .or(`kickoff_at.is.null,kickoff_at.lte.${fixtureWindowEnd}`)
+      .or(`kickoff_at.is.null,and(kickoff_at.gte.${fixtureWindowStart},kickoff_at.lte.${fixtureWindowEnd})`)
       .order('kickoff_at', { ascending: true, nullsFirst: false })
       .order('sort_order', { ascending: true }).limit(500),
     supabase.from('posts').select('*', { count: 'exact', head: true }).eq('published', true),
