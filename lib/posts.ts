@@ -6,9 +6,9 @@ export function slugify(title: string | null | undefined): string {
   if (!title) return 'article';
   return title
     .toLowerCase()
-    .replace(/[^a-z0-9\\s-]/g, '')
+    .replace(/[^a-z0-9\s-]/g, '')
     .trim()
-    .replace(/\\s+/g, '-')
+    .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .slice(0, 80);
 }
@@ -18,9 +18,9 @@ export function categorySlug(category: string | null | undefined): string {
   return (
     String(category)
       .toLowerCase()
-      .replace(/[^a-z0-9\\s-]/g, '')
+      .replace(/[^a-z0-9\s-]/g, '')
       .trim()
-      .replace(/\\s+/g, '-')
+      .replace(/\s+/g, '-')
       .replace(/-+/g, '-') || 'news'
   );
 }
