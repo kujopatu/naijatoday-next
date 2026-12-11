@@ -48,10 +48,12 @@ export default async function HomePage() {
       <SiteHeader articleCount={headerStats.articleCount ?? allPosts.length} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
       <CategoryPills categoryNames={categoryNames} />
+      <div style={{ maxWidth: 1240, margin: '0 auto', padding: '8px 18px 0' }}>
+        <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
+      </div>
       <div className="home-grid" style={{ maxWidth: 1240, margin: '0 auto', padding: '18px 18px 28px' }}>
         <main style={{ minWidth: 0 }}>
           <FeaturedCarousel posts={featuredList} />
-          <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
           <TrendingTicker />
           <JumiaAffiliateBanner />
           <HomeFeed posts={allPosts} />
