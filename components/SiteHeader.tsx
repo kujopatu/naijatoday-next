@@ -24,6 +24,7 @@ const MORE_NAV: [string, string][] = [
   ['/saved', 'Saved articles'],
   ['/about', 'About NaijaToday'],
   ['/submit-story', 'Submit a Story'],
+  ['/deals', 'Deals & Offers'],
   ['/advertise', 'Advertise with us'],
   ['/contact', 'Contact'],
 ];
