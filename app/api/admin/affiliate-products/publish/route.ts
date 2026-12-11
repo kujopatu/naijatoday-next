@@ -13,7 +13,7 @@ function serviceClient() {
 }
 
 async function authorisedAdmin(request: NextRequest) {
-  const token = (request.headers.get('authorization') || '').replace(/^Bearer\\s+/i, '');
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token) return false;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     if (!product || product.active !== true) {
       return NextResponse.json({ error: 'This product is missing or inactive.' }, { status: 404 });
     }
-    if (!/^https?:\\/\\//i.test(product.affiliate_url || '')) {
+    if (!/^https?:\/\//i.test(product.affiliate_url || '')) {
       return NextResponse.json({ error: 'The product affiliate URL is invalid.' }, { status: 400 });
     }
 
