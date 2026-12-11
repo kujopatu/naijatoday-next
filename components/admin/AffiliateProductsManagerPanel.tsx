@@ -31,6 +31,7 @@ export default function AffiliateProductsManagerPanel() {
   const [items, setItems] = useState<AffiliateProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(blank);
   const [showForm, setShowForm] = useState(false);
@@ -53,6 +54,40 @@ export default function AffiliateProductsManagerPanel() {
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reset = () => { setForm(blank); setEditingId(null); setShowForm(false); };
+
+  const uploadProductImage = async (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast('Choose an image file (JPG, PNG, WebP, etc.).');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      showToast('Image must be 8 MB or smaller.');
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('upload_preset', 'naijatorday_upload');
+      body.append('folder', 'naijatorday/affiliate-products');
+      const response = await fetch('https://api.cloudinary.com/v1_1/dywtb9ky3/image/upload', {
+        method: 'POST',
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok || !result.secure_url) {
+        throw new Error(result.error?.message || 'Cloudinary could not upload this image.');
+      }
+      setForm(current => ({ ...current, image_url: result.secure_url }));
+      showToast('Product image uploaded. Save the product to publish it.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Image upload failed.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const save = async () => {
     const title = form.title.trim();
@@ -154,6 +189,17 @@ export default function AffiliateProductsManagerPanel() {
           <textarea style={{ ...inputStyle, minHeight: 72, resize: 'vertical' }} maxLength={500} value={form.description} placeholder="A brief description of the product or offer" onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
           <label style={{ display: 'block', color: muted, fontSize: 11, marginBottom: 4 }}>Product image URL (optional)</label>
           <input style={inputStyle} value={form.image_url} placeholder="Paste a product image URL" onChange={e => setForm(f => ({ ...f, image_url: e.target.value }))} />
+          <div style={{ border: `1px dashed ${border}`, borderRadius: 9, padding: 12, margin: '-2px 0 12px', background: darkMode ? '#151b27' : '#fafafa' }}>
+            <label style={{ display: 'block', color: text, fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Or upload an image from your device</label>
+            <input
+              type="file"
+              accept="image/*"
+              disabled={uploadingImage}
+              onChange={e => { const file = e.target.files?.[0]; void uploadProductImage(file); e.currentTarget.value = ''; }}
+              style={{ width: '100%', color: muted, fontSize: 12 }}
+            />
+            <p style={{ color: muted, fontSize: 10, margin: '6px 0 0' }}>{uploadingImage ? 'Uploading image to Cloudinary…' : 'Maximum 8 MB. JPG, PNG and WebP supported. Uploaded images are stored on Cloudinary.'}</p>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
             <div>
               <label style={{ display: 'block', color: muted, fontSize: 11, marginBottom: 4 }}>Affiliate network / store</label>
@@ -176,9 +222,9 @@ export default function AffiliateProductsManagerPanel() {
             <label style={{ display: 'flex', gap: 7, alignItems: 'center' }}><input type="checkbox" checked={form.featured} onChange={e => setForm(f => ({ ...f, featured: e.target.checked }))} /> Feature on homepage</label>
             <label style={{ display: 'flex', gap: 7, alignItems: 'center' }}><input type="checkbox" checked={form.active} onChange={e => setForm(f => ({ ...f, active: e.target.checked }))} /> Active / visible</label>
           </div>
-          {form.image_url && <img src={form.image_url} alt="Product preview" style={{ width: 110, height: 90, objectFit: 'cover', borderRadius: 8, marginBottom: 12 }} />}
+          {form.image_url && <div style={{ marginBottom: 12 }}><img src={form.image_url} alt="Product preview" style={{ width: 140, height: 105, objectFit: 'cover', borderRadius: 8, display: 'block', marginBottom: 5 }} /><button type="button" onClick={() => setForm(f => ({ ...f, image_url: '' }))} style={{ border: 0, background: 'transparent', color: '#dc2626', fontSize: 11, cursor: 'pointer', padding: 0 }}>Remove image</button></div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" disabled={saving} onClick={save} style={{ background: G.green, color: '#fff', border: 0, borderRadius: 8, padding: '10px 18px', fontWeight: 800, cursor: 'pointer', opacity: saving ? .6 : 1 }}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Publish product'}</button>
+            <button type="button" disabled={saving || uploadingImage} onClick={save} style={{ background: G.green, color: '#fff', border: 0, borderRadius: 8, padding: '10px 18px', fontWeight: 800, cursor: 'pointer', opacity: saving ? .6 : 1 }}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Publish product'}</button>
             <button type="button" onClick={reset} style={{ background: 'transparent', color: text, border: `1px solid ${border}`, borderRadius: 8, padding: '10px 15px', cursor: 'pointer' }}>Cancel</button>
           </div>
         </div>
