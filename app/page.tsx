@@ -12,6 +12,7 @@ import HomeFeed from '@/components/HomeFeed';
 import MostReadSidebar from '@/components/MostReadSidebar';
 import SubscribeBox from '@/components/SubscribeBox';
 import SidebarWidgets from '@/components/SidebarWidgets';
+import ProductsSidebar from '@/components/widgets/ProductsSidebar';
 import PollsExperience from '@/components/PollsExperience';
 import JsonLd from '@/components/JsonLd';
 import { SITE_URL } from '@/lib/site';
@@ -48,14 +49,18 @@ export default async function HomePage() {
       <SiteHeader articleCount={headerStats.articleCount ?? allPosts.length} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
       <CategoryPills categoryNames={categoryNames} />
-      <div style={{ maxWidth: 1240, margin: '0 auto', padding: '8px 18px 0' }}>
-        <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
+      <div className="home-ad-row" style={{ maxWidth: 1240, margin: '0 auto', padding: '8px 18px 0' }}>
+        <div style={{ minWidth: 0 }}>
+          <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <JumiaAffiliateBanner compact />
+        </div>
       </div>
       <div className="home-grid" style={{ maxWidth: 1240, margin: '0 auto', padding: '18px 18px 28px' }}>
         <main style={{ minWidth: 0 }}>
           <FeaturedCarousel posts={featuredList} />
           <TrendingTicker />
-          <JumiaAffiliateBanner />
           <HomeFeed posts={allPosts} />
           <div style={{ marginTop: 24 }}>
             <PollsExperience featuredOnly />
@@ -63,14 +68,21 @@ export default async function HomePage() {
         </main>
         <aside>
           <MostReadSidebar posts={allPosts} />
-          <SubscribeBox />
+          <ProductsSidebar />
           <SidebarWidgets />
+          <SubscribeBox />
         </aside>
       </div>
       <style>{`
+        .home-ad-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); gap: 14px; align-items: stretch; margin-bottom: 0; }
+        .home-ad-row > div { min-width: 0; }
         .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; align-items: start; }
         .home-grid aside { position: sticky; top: 16px; }
+        @media (max-width: 680px) {
+          .home-ad-row { grid-template-columns: 1fr; gap: 10px; }
+        }
         @media (max-width: 900px) {
+          .home-ad-row { grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); gap: 10px; }
           .home-grid { grid-template-columns: 1fr; gap: 18px; }
           .home-grid aside { position: static; }
         }
