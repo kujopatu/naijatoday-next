@@ -5,7 +5,7 @@ import { useTheme } from './ThemeProvider';
 const JUMIA_AFFILIATE_URL = 'https://jforce.jumia.com.ng/s/vmacdDy';
 
 export default function JumiaAffiliateBanner() {
-  const { darkMode, text, muted, border } = useTheme();
+  const { darkMode } = useTheme();
 
   return (
     <section
@@ -107,9 +107,6 @@ export default function JumiaAffiliateBanner() {
       }} />
 
       <style>{`
-        @media (max-width: 560px) {
-          .jumia-affiliate-placeholder {}
-        }
         @media (max-width: 560px) {
           section[aria-label="Jumia affiliate advertisement"] {
             grid-template-columns: minmax(0, 1fr) !important;
