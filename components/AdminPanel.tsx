@@ -16,7 +16,7 @@ import TrendManagerPanel from './admin/TrendManagerPanel';
 import DataPlansManagerPanel from './admin/DataPlansManagerPanel';
 import FuelPriceManagerPanel from './admin/FuelPriceManagerPanel';
 import SocialLinksManagerPanel from './admin/SocialLinksManagerPanel';
-import ProductsManagerPanel from './admin/ProductsManagerPanel';
+import ProductsResourcesHub from './admin/ProductsResourcesHub';
 import FixturesManagerPanel from './admin/FixturesManagerPanel';
 import PollAnalyticsPanel from './admin/PollAnalyticsPanel';
 import UserManagementPanel from './admin/UserManagementPanel';
@@ -1979,7 +1979,7 @@ export default function AdminPanel() {
       {isAdmin && activeSection === 'dataplans' && <DataPlansManagerPanel />}
       {isAdmin && activeSection === 'fuel' && <FuelPriceManagerPanel />}
       {isAdmin && activeSection === 'social' && <SocialLinksManagerPanel />}
-      {isAdmin && activeSection === 'products' && <ProductsManagerPanel />}
+      {isAdmin && activeSection === 'products' && <ProductsResourcesHub />}
       {isAdmin && activeSection === 'fixtures' && <FixturesManagerPanel />}
       {isAdmin && activeSection === 'polls' && <PollAnalyticsPanel />}
       {isAdmin && activeSection === 'team' && <EditorialTeamPanel />}
