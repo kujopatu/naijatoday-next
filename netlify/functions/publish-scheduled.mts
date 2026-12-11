@@ -122,7 +122,7 @@ export async function publishFacebookQueue(supabase: any, queueItemId?: string) 
     .eq('status', 'processing').or('last_attempt_at.is.null,last_attempt_at.lt.' + staleProcessingBefore);
 
   let queueQuery = supabase.from('facebook_publish_queue')
-    .select('id,content_type,content_id,attempts,last_attempt_at')
+    .select('id,content_type,content_id,attempts,last_attempt_at,facebook_post_id')
     .eq('status', 'pending');
   if (queueItemId) queueQuery = queueQuery.eq('id', queueItemId);
   const { data: queue, error: queueError } = await queueQuery
@@ -188,65 +188,169 @@ export async function publishFacebookQueue(supabase: any, queueItemId?: string) 
       }
 
       const isAffiliateProduct = item.content_type === 'affiliate_product';
-      const message = isAffiliateProduct
-        ? [
+      const hasProductPhoto = isAffiliateProduct && Boolean(imageUrl);
+      let publishedObjectId = String(item.facebook_post_id || '');
+
+      if (hasProductPhoto) {
+        // Keep the product photo as the Page post. Put the affiliate URL in a
+        // real Facebook comment so Facebook renders it as a clickable link.
+        if (!publishedObjectId) {
+          const photoCaption = [
             title,
             summary,
-            'Shop directly from this offer:',
-            link,
+            'Shop link in the first comment.',
             'Affiliate disclosure: NaijaToday may earn a commission if you purchase through this link.',
             '#NaijaToday #Deals',
-          ].filter(Boolean).join('\\n\\n').slice(0, 1800)
-        : [
-            title,
-            summary,
-            'Join the conversation and read more on NaijaToday:',
-            link,
-            '#NaijaToday #NigeriaNews',
-          ].filter(Boolean).join('\\n\\n').slice(0, 1800);
+          ].filter(Boolean).join('\n\n').slice(0, 1800);
+          const photoParams = new URLSearchParams({
+            caption: photoCaption,
+            url: imageUrl,
+            access_token: pageToken,
+          });
+          const photoResponse = await fetch('https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(pageId) + '/photos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: photoParams.toString(),
+            signal: AbortSignal.timeout(20000),
+          });
+          const photoResult = await photoResponse.json().catch(() => ({})) as {
+            id?: string;
+            error?: { message?: string; code?: number; type?: string; error_subcode?: number };
+          };
+          if (!photoResponse.ok || photoResult.error || !photoResult.id) {
+            const metaError = photoResult.error;
+            const diagnostic = [
+              metaError?.message || 'Meta could not publish the product photo',
+              'HTTP ' + photoResponse.status,
+              metaError?.type ? 'type ' + metaError.type : '',
+              metaError?.code != null ? 'code ' + metaError.code : '',
+              metaError?.error_subcode != null ? 'subcode ' + metaError.error_subcode : '',
+            ].filter(Boolean).join(' · ');
+            const error = new Error(diagnostic);
+            (error as Error & { metaCode?: number }).metaCode = metaError?.code;
+            throw error;
+          }
 
-      const params = new URLSearchParams(isAffiliateProduct && imageUrl ? {
-        caption: message,
-        url: imageUrl,
-        access_token: pageToken,
-      } : {
-        message,
-        link,
-        access_token: pageToken,
-      });
-      const edge = isAffiliateProduct && imageUrl ? 'photos' : 'feed';
-      const response = await fetch('https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(pageId) + '/' + edge, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: params.toString(),
-        signal: AbortSignal.timeout(20000),
-      });
-      const result = await response.json().catch(() => ({})) as { id?: string; error?: { message?: string; code?: number; type?: string; error_subcode?: number } };
-      if (!response.ok || result.error || !result.id) {
-        const metaError = result.error;
-        const diagnostic = [metaError?.message || 'Meta Graph API request failed', 'HTTP ' + response.status, metaError?.type ? 'type ' + metaError.type : '', metaError?.code != null ? 'code ' + metaError.code : '', metaError?.error_subcode != null ? 'subcode ' + metaError.error_subcode : ''].filter(Boolean).join(' · ');
-        const error = new Error(diagnostic);
-        (error as Error & { metaCode?: number }).metaCode = metaError?.code;
-        throw error;
+          publishedObjectId = photoResult.id;
+          // Persist the photo ID before attempting the comment. If commenting
+          // fails for permissions, retries will add only the comment, not a
+          // duplicate photo post.
+          const { error: photoSaveError } = await supabase.from('facebook_publish_queue')
+            .update({ facebook_post_id: publishedObjectId, last_error: null })
+            .eq('id', item.id);
+          if (photoSaveError) throw photoSaveError;
+        }
+
+        const commentMessage = [
+          'Shop directly from this offer:',
+          link,
+          'Affiliate disclosure: NaijaToday may earn a commission if you purchase through this link.',
+        ].join('\n\n');
+        const commentParams = new URLSearchParams({
+          message: commentMessage,
+          access_token: pageToken,
+        });
+        const commentResponse = await fetch(
+          'https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(publishedObjectId) + '/comments',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: commentParams.toString(),
+            signal: AbortSignal.timeout(20000),
+          },
+        );
+        const commentResult = await commentResponse.json().catch(() => ({})) as {
+          id?: string;
+          error?: { message?: string; code?: number; type?: string; error_subcode?: number };
+        };
+        if (!commentResponse.ok || commentResult.error || !commentResult.id) {
+          const metaError = commentResult.error;
+          const diagnostic = [
+            metaError?.message || 'Facebook could not add the clickable affiliate link comment',
+            'HTTP ' + commentResponse.status,
+            metaError?.type ? 'type ' + metaError.type : '',
+            metaError?.code != null ? 'code ' + metaError.code : '',
+            metaError?.error_subcode != null ? 'subcode ' + metaError.error_subcode : '',
+            'The product photo is already published; retrying will not create another photo.',
+            'Required: pages_manage_engagement permission and MODERATE Page task.',
+          ].filter(Boolean).join(' · ');
+          const error = new Error(diagnostic);
+          (error as Error & { metaCode?: number }).metaCode = metaError?.code;
+          throw error;
+        }
+      } else {
+        // Articles, forum posts and products without an uploaded image keep
+        // the existing link/feed publishing path.
+        const message = isAffiliateProduct
+          ? [
+              title,
+              summary,
+              'Shop directly from this offer:',
+              link,
+              'Affiliate disclosure: NaijaToday may earn a commission if you purchase through this link.',
+              '#NaijaToday #Deals',
+            ].filter(Boolean).join('\n\n').slice(0, 1800)
+          : [
+              title,
+              summary,
+              'Join the conversation and read more on NaijaToday:',
+              link,
+              '#NaijaToday #NigeriaNews',
+            ].filter(Boolean).join('\n\n').slice(0, 1800);
+
+        const params = new URLSearchParams({
+          message,
+          link,
+          access_token: pageToken,
+        });
+        const response = await fetch('https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(pageId) + '/feed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: params.toString(),
+          signal: AbortSignal.timeout(20000),
+        });
+        const result = await response.json().catch(() => ({})) as {
+          id?: string;
+          error?: { message?: string; code?: number; type?: string; error_subcode?: number };
+        };
+        if (!response.ok || result.error || !result.id) {
+          const metaError = result.error;
+          const diagnostic = [
+            metaError?.message || 'Meta Graph API request failed',
+            'HTTP ' + response.status,
+            metaError?.type ? 'type ' + metaError.type : '',
+            metaError?.code != null ? 'code ' + metaError.code : '',
+            metaError?.error_subcode != null ? 'subcode ' + metaError.error_subcode : '',
+          ].filter(Boolean).join(' · ');
+          const error = new Error(diagnostic);
+          (error as Error & { metaCode?: number }).metaCode = metaError?.code;
+          throw error;
+        }
+        publishedObjectId = result.id;
       }
 
       const { error: updateError } = await supabase.from('facebook_publish_queue').update({
         status: 'published',
-        facebook_post_id: result.id,
+        facebook_post_id: publishedObjectId,
         published_at: new Date().toISOString(),
         last_attempt_at: new Date().toISOString(),
         last_error: null,
       }).eq('id', item.id);
       if (updateError) throw updateError;
       published++;
-      await recordPublishingEvent(supabase, 'facebook_post_published', 'Published ' + item.content_type + ' "' + title + '" to the NaijaToday Facebook Page. Facebook post ID: ' + result.id);
+      await recordPublishingEvent(
+        supabase,
+        'facebook_post_published',
+        'Published ' + item.content_type + ' "' + title + '" to the NaijaToday Facebook Page. Facebook post ID: ' + publishedObjectId
+          + (hasProductPhoto ? '. Clickable Jumia affiliate URL added as the first comment.' : ''),
+      );
     } catch (error) {
       const attempts = Number(item.attempts || 0) + 1;
       const detail = error instanceof Error ? error.message.slice(0, 900) : 'Unknown Facebook publishing error.';
       const uncertainOutcome = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       const metaCode = error instanceof Error ? (error as Error & { metaCode?: number }).metaCode : undefined;
       // Invalid/expired credentials and invalid request parameters need human action, not repeated retries.
-      const permanentMetaError = metaCode === 190 || metaCode === 100 || metaCode === 10;
+      const permanentMetaError = metaCode === 190 || metaCode === 100 || metaCode === 10 || metaCode === 200;
       const status = attempts >= 4 || uncertainOutcome || permanentMetaError ? 'failed' : 'pending';
       const { error: updateError } = await supabase.from('facebook_publish_queue').update({
         status,
