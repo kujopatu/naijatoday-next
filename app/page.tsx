@@ -78,13 +78,13 @@ export default async function HomePage() {
         .home-ad-row > div { min-width: 0; }
         .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; align-items: start; }
         .home-grid aside { position: sticky; top: 16px; }
-        @media (max-width: 680px) {
-          .home-ad-row { grid-template-columns: 1fr; gap: 10px; }
-        }
         @media (max-width: 900px) {
           .home-ad-row { grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr); gap: 10px; }
           .home-grid { grid-template-columns: 1fr; gap: 18px; }
           .home-grid aside { position: static; }
+        }
+        @media (max-width: 680px) {
+          .home-ad-row { grid-template-columns: 1fr; gap: 10px; }
         }
       `}</style>
     </>
