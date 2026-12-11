@@ -32,6 +32,7 @@ export default function AffiliateProductsManagerPanel() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(blank);
   const [showForm, setShowForm] = useState(false);
@@ -148,6 +149,34 @@ export default function AffiliateProductsManagerPanel() {
     setShowForm(true);
   };
 
+  const shareToFacebook = async (item: AffiliateProduct) => {
+    if (!item.active || publishingId) return;
+    setPublishingId(item.id);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        throw new Error('Your admin session has expired. Sign in again.');
+      }
+      const response = await fetch('/api/admin/affiliate-products/publish', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + sessionData.session.access_token,
+        },
+        body: JSON.stringify({ productId: item.id }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.error) throw new Error(result.error || 'Facebook sharing failed.');
+      if (result.published) showToast('Published to the NaijaToday Facebook Page.');
+      else if (result.duplicate) showToast('This product is already waiting to publish to Facebook.');
+      else showToast(result.warning || 'Product added to the Facebook publishing queue.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not share this product to Facebook.');
+    } finally {
+      setPublishingId(null);
+    }
+  };
+
   const toggleActive = async (item: AffiliateProduct) => {
     const { error } = await supabase.from('affiliate_products')
       .update({ active: !item.active, updated_at: new Date().toISOString() }).eq('id', item.id);
@@ -243,6 +272,7 @@ export default function AffiliateProductsManagerPanel() {
                 <div style={{ color: item.active ? G.green : muted, fontSize: 10, marginTop: 3 }}>{item.active ? '● Active' : '○ Hidden'}</div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
+                {item.active && <button type="button" disabled={Boolean(publishingId)} onClick={() => void shareToFacebook(item)} style={{ border: 0, color: '#fff', background: '#1877f2', borderRadius: 7, padding: '7px 10px', cursor: publishingId ? 'wait' : 'pointer', opacity: publishingId && publishingId !== item.id ? .55 : 1 }}>{publishingId === item.id ? 'Sharing…' : 'Share to Facebook'}</button>}
                 <button type="button" onClick={() => edit(item)} style={{ border: `1px solid ${border}`, color: text, background: 'transparent', borderRadius: 7, padding: '7px 10px', cursor: 'pointer' }}>Edit</button>
                 <button type="button" onClick={() => void toggleActive(item)} style={{ border: `1px solid ${border}`, color: text, background: 'transparent', borderRadius: 7, padding: '7px 10px', cursor: 'pointer' }}>{item.active ? 'Hide' : 'Show'}</button>
                 <button type="button" onClick={() => void remove(item)} style={{ border: '1px solid #dc2626', color: '#dc2626', background: 'transparent', borderRadius: 7, padding: '7px 10px', cursor: 'pointer' }}>Delete</button>
