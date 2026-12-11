@@ -57,7 +57,6 @@ export default function JumiaAffiliateBanner({ compact = false }: { compact?: bo
           Great finds. Everyday shopping.
         </div>
         <p style={{
-          margin: '8px 0 0',
           maxWidth: compact ? 'none' : 560,
           fontSize: compact ? 11 : 13,
           margin: compact ? '5px 0 0' : '8px 0 0',
