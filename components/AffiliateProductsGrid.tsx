@@ -66,9 +66,10 @@ export default function AffiliateProductsGrid({
 
       <div style={{ overflow: 'hidden', width: '100%' }}>
         <div
+          className="naija-deal-track"
           style={{
             display: 'flex',
-            transform: `translateX(calc(${activeIndex} * -33.333333%))`,
+            transform: `translateX(calc(${activeIndex} * -1 * var(--deal-step, 33.333333%)))`,
             transition: 'transform 550ms cubic-bezier(.22,.75,.25,1)',
             willChange: 'transform',
           }}
@@ -117,10 +118,12 @@ export default function AffiliateProductsGrid({
       </div>
       <style>{`
         @media (max-width: 680px) {
+          .naija-deal-track { --deal-step: 88%; }
           .naija-deal-slide { flex-basis: 88% !important; }
           .naija-deal-slide > div { min-height: 116px; }
         }
         @media (min-width: 681px) and (max-width: 900px) {
+          .naija-deal-track { --deal-step: 50%; }
           .naija-deal-slide { flex-basis: 50% !important; }
         }
       `}</style>
