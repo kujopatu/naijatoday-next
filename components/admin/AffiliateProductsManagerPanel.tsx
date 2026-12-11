@@ -177,6 +177,33 @@ export default function AffiliateProductsManagerPanel() {
     }
   };
 
+  const shareToCommunity = async (item: AffiliateProduct) => {
+    if (!item.active) return;
+    const caption = [
+      item.title,
+      item.description?.trim(),
+      'Shop directly from this offer:',
+      item.affiliate_url,
+      'Affiliate disclosure: NaijaToday may earn a commission if you purchase through this link.',
+      '#NaijaToday #Deals',
+    ].filter(Boolean).join('\n\n');
+
+    // Open destinations synchronously from the click so the browser does not block them.
+    window.open('https://www.facebook.com/groups/1727223841621859/', '_blank', 'noopener,noreferrer');
+    if (item.image_url) {
+      window.open(item.image_url, '_blank', 'noopener,noreferrer');
+    }
+
+    try {
+      await navigator.clipboard.writeText(caption);
+      showToast(item.image_url
+        ? 'Caption copied. In the Community, create a post, paste the caption and upload the image from the opened image tab.'
+        : 'Caption copied. In the Community, create a post and paste the caption. Add a product image if available.');
+    } catch {
+      showToast('Community opened, but automatic copying was blocked. Copy the product caption and affiliate link manually.');
+    }
+  };
+
   const toggleActive = async (item: AffiliateProduct) => {
     const { error } = await supabase.from('affiliate_products')
       .update({ active: !item.active, updated_at: new Date().toISOString() }).eq('id', item.id);
@@ -272,7 +299,7 @@ export default function AffiliateProductsManagerPanel() {
                 <div style={{ color: item.active ? G.green : muted, fontSize: 10, marginTop: 3 }}>{item.active ? '● Active' : '○ Hidden'}</div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
-                {item.active && <button type="button" disabled={Boolean(publishingId)} onClick={() => void shareToFacebook(item)} style={{ border: 0, color: '#fff', background: '#1877f2', borderRadius: 7, padding: '7px 10px', cursor: publishingId ? 'wait' : 'pointer', opacity: publishingId && publishingId !== item.id ? .55 : 1 }}>{publishingId === item.id ? 'Sharing…' : 'Share to Facebook'}</button>}
+                {item.active && <><button type="button" disabled={Boolean(publishingId)} onClick={() => void shareToFacebook(item)} style={{ border: 0, color: '#fff', background: '#1877f2', borderRadius: 7, padding: '7px 10px', cursor: publishingId ? 'wait' : 'pointer', opacity: publishingId && publishingId !== item.id ? .55 : 1 }}>{publishingId === item.id ? 'Sharing…' : 'Share to Facebook Page'}</button><button type="button" onClick={() => void shareToCommunity(item)} style={{ border: '1px solid #1877f2', color: '#1877f2', background: 'transparent', borderRadius: 7, padding: '7px 10px', cursor: 'pointer' }}>Share to Community</button></>}
                 <button type="button" onClick={() => edit(item)} style={{ border: `1px solid ${border}`, color: text, background: 'transparent', borderRadius: 7, padding: '7px 10px', cursor: 'pointer' }}>Edit</button>
                 <button type="button" onClick={() => void toggleActive(item)} style={{ border: `1px solid ${border}`, color: text, background: 'transparent', borderRadius: 7, padding: '7px 10px', cursor: 'pointer' }}>{item.active ? 'Hide' : 'Show'}</button>
                 <button type="button" onClick={() => void remove(item)} style={{ border: '1px solid #dc2626', color: '#dc2626', background: 'transparent', borderRadius: 7, padding: '7px 10px', cursor: 'pointer' }}>Delete</button>
