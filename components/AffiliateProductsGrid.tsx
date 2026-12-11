@@ -14,7 +14,15 @@ export default function AffiliateProductsGrid({
   const { card, border, text, muted, darkMode } = useTheme();
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const maxIndex = Math.max(0, products.length - 3);
+  const [visibleCount, setVisibleCount] = useState(3);
+  const maxIndex = Math.max(0, products.length - visibleCount);
+
+  useEffect(() => {
+    const updateVisibleCount = () => setVisibleCount(window.innerWidth <= 680 ? 1 : window.innerWidth <= 900 ? 2 : 3);
+    updateVisibleCount();
+    window.addEventListener('resize', updateVisibleCount);
+    return () => window.removeEventListener('resize', updateVisibleCount);
+  }, []);
 
   useEffect(() => {
     setActiveIndex(0);
