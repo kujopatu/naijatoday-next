@@ -140,7 +140,7 @@ export default function AffiliateProductsManagerPanel() {
       </div>
 
       <div style={{ background: darkMode ? '#2b2118' : '#fff7ed', border: `1px solid ${darkMode ? '#654321' : '#fed7aa'}`, borderRadius: 9, padding: 12, marginBottom: 16, color: darkMode ? '#fed7aa' : '#9a3412', fontSize: 12, lineHeight: 1.6 }}>
-        Paste the complete affiliate URL supplied by the partner. Add an image URL if available. Mark an item Featured to show it on the homepage; all active items appear on the Deals page.
+        Paste the complete affiliate URL supplied by the partner. Add an image URL if available. Every Active product appears in the homepage widget and on the Deals page; Featured products are prioritised at the front.
       </div>
 
       {showForm && (
