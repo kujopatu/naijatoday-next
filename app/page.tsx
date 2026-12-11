@@ -27,7 +27,7 @@ export default async function HomePage() {
     supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).order('created_at', { ascending: false }).limit(200),
     getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
     getPublishedCategoryNames().catch(() => []),
-    supabase.from('affiliate_products').select('*').eq('active', true).eq('featured', true).order('sort_order', { ascending: true }).limit(4),
+    supabase.from('affiliate_products').select('*').eq('active', true).order('featured', { ascending: false }).order('sort_order', { ascending: true }).order('created_at', { ascending: false }).limit(4),
   ]);
 
   const allPosts = posts ?? [];
