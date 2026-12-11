@@ -6,6 +6,8 @@ import CategoryPills from '@/components/CategoryPills';
 import FeaturedCarousel from '@/components/FeaturedCarousel';
 import TrendingTicker from '@/components/TrendingTicker';
 import JumiaAffiliateBanner from '@/components/JumiaAffiliateBanner';
+import AffiliateProductsGrid from '@/components/AffiliateProductsGrid';
+import { AffiliateProduct } from '@/lib/affiliate-products';
 import HomeFeed from '@/components/HomeFeed';
 import MostReadSidebar from '@/components/MostReadSidebar';
 import SubscribeBox from '@/components/SubscribeBox';
@@ -21,10 +23,11 @@ export const revalidate = 60;
 const FEED_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
 export default async function HomePage() {
-  const [{ data: posts }, headerStats, categoryNames] = await Promise.all([
+  const [{ data: posts }, headerStats, categoryNames, { data: affiliateProducts }] = await Promise.all([
     supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).order('created_at', { ascending: false }).limit(200),
     getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
     getPublishedCategoryNames().catch(() => []),
+    supabase.from('affiliate_products').select('*').eq('active', true).eq('featured', true).order('sort_order', { ascending: true }).limit(4),
   ]);
 
   const allPosts = posts ?? [];
@@ -50,6 +53,7 @@ export default async function HomePage() {
           <FeaturedCarousel posts={featuredList} />
           <TrendingTicker />
           <JumiaAffiliateBanner />
+          <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
           <HomeFeed posts={allPosts} />
           <div style={{ marginTop: 24 }}>
             <PollsExperience featuredOnly />
