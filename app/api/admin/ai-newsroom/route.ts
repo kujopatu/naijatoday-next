@@ -430,7 +430,16 @@ export async function POST(request: NextRequest) {
       if (format === 'article' && articleH2Count < 3) return NextResponse.json({ error: 'This article has only ' + articleH2Count + ' H2 sections. Add at least 3 useful, distinct sections before saving it as a full article.' }, { status: 400 });
       const category = normalizeCategory(String(body.category || item.generated_category || 'National'));
       if (!title || !excerpt || !articleContent) return NextResponse.json({ error: 'Headline, summary and article body are required.' }, { status: 400 });
-      const image = typeof body.image_url === 'string' && /^https:\/\/res\.cloudinary\.com\//.test(body.image_url) ? body.image_url : (item.generated_image_url || '📰');
+      const requestedImage = typeof body.image_url === 'string' ? body.image_url : '';
+      const isCloudinaryImage = /^https:\/\/res\.cloudinary\.com\//.test(requestedImage);
+      const isConfirmedSourceImage = body.image_rights_confirmed === true
+        && typeof item.source_image_url === 'string'
+        && item.source_image_url.startsWith('https://')
+        && requestedImage === item.source_image_url;
+      if (requestedImage && !isCloudinaryImage && !isConfirmedSourceImage) {
+        return NextResponse.json({ error: 'Publisher images can only be used when you confirm permission or a valid republication licence for that exact source image.' }, { status: 400 });
+      }
+      const image = isCloudinaryImage || isConfirmedSourceImage ? requestedImage : (item.generated_image_url || '📰');
       const video = typeof body.video_url === 'string' && (allowedUrl(body.video_url) || isVideoUrl(body.video_url)) ? body.video_url : '';
       const scheduleAt = body.scheduled_at ? new Date(body.scheduled_at) : null;
       const scheduled = !!scheduleAt && !Number.isNaN(scheduleAt.getTime()) && scheduleAt.getTime() > Date.now();
@@ -439,7 +448,10 @@ export async function POST(request: NextRequest) {
       const sourceLink = `<p><strong>Source:</strong> <a href="${safeSourceUrl}" target="_blank" rel="nofollow noopener">${safeSourceName}</a></p>`;
       const safeVideoUrl = video ? new URL(video).toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
       const videoLink = safeVideoUrl ? `<p><strong>Related video:</strong> <a href="${safeVideoUrl}" target="_blank" rel="nofollow noopener">Watch video</a></p>` : '';
-      const content = articleContent + sourceLink + videoLink;
+      const imageCredit = isConfirmedSourceImage
+        ? `<p><strong>Image credit:</strong> ${safeSourceName} (original publisher image; used with permission or under licence).</p>`
+        : '';
+      const content = articleContent + sourceLink + videoLink + imageCredit;
       const wordCount = content.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
       const now = new Date().toISOString();
       const { data: post, error: postError } = await db.from('posts').insert({
