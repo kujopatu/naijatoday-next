@@ -44,6 +44,7 @@ export default function AINewsroomStudio() {
   const [uploading, setUploading] = useState(false);
   const [imageGenerating, setImageGenerating] = useState(false);
   const [imageMode, setImageMode] = useState<'both' | 'automatic' | 'manual'>('both');
+  const [imageRightsConfirmed, setImageRightsConfirmed] = useState(false);
 
   const api = useCallback(async (payload?: Record<string, unknown>, method: 'GET' | 'POST' = 'GET') => {
     const { data } = await supabase.auth.getSession();
@@ -172,6 +173,7 @@ export default function AINewsroomStudio() {
         content: result.generated.content, category: normalizeCategory(result.generated.category),
         image: story.generated_image_url || '', video: story.source_video_url || '', scheduledAt: '',
       });
+      setImageRightsConfirmed(false);
       setActiveStory(story.id);
       showToast('AI news brief generated. Review and edit it before saving.');
       if (imageMode !== 'manual') {
@@ -191,6 +193,7 @@ export default function AINewsroomStudio() {
       content: story.generated_content || '', category: normalizeCategory(story.generated_category),
       image: story.generated_image_url || '', video: story.source_video_url || '', scheduledAt: '',
     });
+    setImageRightsConfirmed(false);
   };
 
   const uploadImage = async (file?: File) => {
@@ -208,6 +211,7 @@ export default function AINewsroomStudio() {
       const result = await response.json();
       if (!response.ok || !result.secure_url) throw new Error(result.error?.message || 'Cloudinary upload failed.');
       setDraft(d => ({ ...d, image: result.secure_url }));
+      setImageRightsConfirmed(false);
       showToast('Editorial image uploaded to Cloudinary.');
     } catch (error) { showToast(error instanceof Error ? error.message : 'Image upload failed.'); }
     finally { setUploading(false); }
@@ -237,6 +241,7 @@ export default function AINewsroomStudio() {
         const updated = (newsroom.items || []).find((item: Story) => item.id === story.id) as Story | undefined;
         if (updated?.image_generation_status === 'generated' && updated.generated_image_url) {
           setDraft(d => ({ ...d, image: updated.generated_image_url || '' }));
+          setImageRightsConfirmed(false);
           showToast('AI editorial image generated and saved to Cloudinary.');
           return updated.generated_image_url;
         }
@@ -260,6 +265,7 @@ export default function AINewsroomStudio() {
     try {
       const result = await api({
         action: 'save_draft', item_id: story.id, image_url: draft.image,
+        image_rights_confirmed: imageRightsConfirmed,
         video_url: draft.video, scheduled_at: draft.scheduledAt || null, format: articleFormat,
         title: draft.title, excerpt: draft.excerpt, content: draft.content, category: draft.category,
       }, 'POST');
@@ -362,11 +368,12 @@ export default function AINewsroomStudio() {
         <div style={{ marginTop: 10 }}><label style={label}>SCHEDULE PUBLICATION (OPTIONAL)</label><input type="datetime-local" style={{ ...input, maxWidth: 320 }} value={draft.scheduledAt} onChange={e => setDraft(d => ({ ...d, scheduledAt: e.target.value }))}/><div style={{ fontSize: 10, color: muted, marginTop: 4 }}>Leave blank to save as an unpublished draft. Scheduled stories are published by the existing five-minute publishing service.</div></div>
         {story.source_image_url?.startsWith('https://') && <div style={{ marginTop: 10, padding: 10, border: `1px solid ${border}`, borderRadius: 8 }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: text, marginBottom: 4 }}>Image found in the original news feed</div>
-          <div style={{ fontSize: 10, color: muted, marginBottom: 8 }}>Use this publisher image only if NaijaToday has permission or a licence to republish it. Otherwise keep the Cloudflare-generated image or upload an authorised alternative.</div>
+          <div style={{ fontSize: 10, color: muted, marginBottom: 8 }}>Use only when NaijaToday has explicit permission or a licence for republication. Merely citing the article or naming the publisher is not enough. The image source will be credited in the article.</div>
           <button type="button" style={button} onClick={() => {
-            if (window.confirm('Confirm that NaijaToday has permission or a valid licence to republish this image from the source publisher.')) {
+            if (window.confirm('Confirm that NaijaToday has explicit permission or a licence covering republication of this exact photograph, including on a commercial news website. Attribution alone is not permission.')) {
               setDraft(d => ({ ...d, image: story.source_image_url || '' }));
-              showToast('Source feed image selected. Confirm image credit and usage rights before publication.');
+              setImageRightsConfirmed(true);
+              showToast('Source image selected. Its publisher credit will be added to the article.');
             }
           }}>Use source feed image (rights confirmed)</button>
         </div>}
