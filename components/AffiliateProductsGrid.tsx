@@ -18,7 +18,7 @@ export default function AffiliateProductsGrid({
   const maxIndex = Math.max(0, products.length - visibleCount);
 
   useEffect(() => {
-    const updateVisibleCount = () => setVisibleCount(window.innerWidth <= 680 ? 1 : window.innerWidth <= 900 ? 2 : 3);
+    const updateVisibleCount = () => setVisibleCount(window.innerWidth <= 680 ? 1 : 2);
     updateVisibleCount();
     window.addEventListener('resize', updateVisibleCount);
     return () => window.removeEventListener('resize', updateVisibleCount);
