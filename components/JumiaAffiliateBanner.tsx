@@ -4,7 +4,7 @@ import { useTheme } from './ThemeProvider';
 
 const JUMIA_AFFILIATE_URL = 'https://jforce.jumia.com.ng/s/vmacdDy';
 
-export default function JumiaAffiliateBanner() {
+export default function JumiaAffiliateBanner({ compact = false }: { compact?: boolean }) {
   const { darkMode } = useTheme();
 
   return (
@@ -14,12 +14,14 @@ export default function JumiaAffiliateBanner() {
         position: 'relative',
         overflow: 'hidden',
         display: 'grid',
-        gridTemplateColumns: 'minmax(0, 1fr) auto',
+        gridTemplateColumns: compact ? '1fr' : 'minmax(0, 1fr) auto',
         alignItems: 'center',
-        gap: 20,
-        margin: '18px 0 26px',
-        padding: 'clamp(18px, 3vw, 26px)',
-        borderRadius: 16,
+        gap: compact ? 10 : 20,
+        height: compact ? '100%' : 'auto',
+        minHeight: compact ? 0 : undefined,
+        margin: compact ? 0 : '18px 0 26px',
+        padding: compact ? '14px 15px' : 'clamp(18px, 3vw, 26px)',
+        borderRadius: compact ? 12 : 16,
         border: `1px solid ${darkMode ? '#75421f' : '#f4c18e'}`,
         background: darkMode
           ? 'linear-gradient(115deg, #352014 0%, #4a2815 58%, #67330f 100%)'
@@ -28,7 +30,7 @@ export default function JumiaAffiliateBanner() {
       }}
     >
       <div style={{ position: 'relative', zIndex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: compact ? 7 : 10, flexWrap: 'wrap' }}>
           <span style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -46,24 +48,25 @@ export default function JumiaAffiliateBanner() {
         </div>
         <div style={{
           fontFamily: 'Georgia, serif',
-          fontSize: 'clamp(23px, 3vw, 32px)',
+          fontSize: compact ? 19 : 'clamp(23px, 3vw, 32px)',
           lineHeight: 1.12,
           fontWeight: 800,
           letterSpacing: '-.7px',
-          maxWidth: 570,
+          maxWidth: compact ? 'none' : 570,
         }}>
           Great finds. Everyday shopping.
         </div>
         <p style={{
           margin: '8px 0 0',
-          maxWidth: 560,
+          maxWidth: compact ? 'none' : 560,
+          fontSize: compact ? 11 : 13,
+          margin: compact ? '5px 0 0' : '8px 0 0',
           color: darkMode ? '#f5d9c2' : '#70401f',
-          fontSize: 13,
-          lineHeight: 1.6,
+          lineHeight: 1.5,
         }}>
           Explore electronics, fashion, home essentials and more on Jumia.
         </p>
-        <div style={{ marginTop: 8, fontSize: 10, color: darkMode ? '#d8b9a0' : '#8a5a36' }}>
+        <div style={{ marginTop: compact ? 6 : 8, fontSize: 10, color: darkMode ? '#d8b9a0' : '#8a5a36' }}>
           NaijaToday may earn a commission if you shop through this link.
         </div>
       </div>
@@ -80,12 +83,12 @@ export default function JumiaAffiliateBanner() {
           alignItems: 'center',
           justifyContent: 'center',
           gap: 9,
-          minHeight: 46,
-          padding: '0 19px',
+          minHeight: compact ? 40 : 46,
+          padding: compact ? '0 12px' : '0 19px',
           borderRadius: 9,
           background: '#f68b1e',
           color: '#241204',
-          fontSize: 12,
+          fontSize: compact ? 11 : 12,
           fontWeight: 900,
           textDecoration: 'none',
           whiteSpace: 'nowrap',
@@ -97,10 +100,10 @@ export default function JumiaAffiliateBanner() {
 
       <div aria-hidden="true" style={{
         position: 'absolute',
-        right: 100,
-        top: -70,
-        width: 220,
-        height: 220,
+        right: compact ? -65 : 100,
+        top: compact ? -100 : -70,
+        width: compact ? 150 : 220,
+        height: compact ? 150 : 220,
         borderRadius: '50%',
         border: `26px solid ${darkMode ? 'rgba(246,139,30,.09)' : 'rgba(246,139,30,.16)'}`,
         pointerEvents: 'none',
