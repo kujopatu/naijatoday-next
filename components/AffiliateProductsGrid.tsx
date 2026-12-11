@@ -29,6 +29,10 @@ export default function AffiliateProductsGrid({
   }, [products.length]);
 
   useEffect(() => {
+    setActiveIndex((current) => Math.min(current, maxIndex));
+  }, [maxIndex]);
+
+  useEffect(() => {
     if (paused || products.length <= 1) return;
     const timer = window.setInterval(() => {
       setActiveIndex((current) => current >= maxIndex ? 0 : current + 1);
@@ -55,8 +59,8 @@ export default function AffiliateProductsGrid({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
       }}
       style={{
-        margin: '0 0 16px',
-        padding: compact ? '13px 14px 11px' : '18px',
+        margin: '0 0 18px',
+        padding: compact ? '10px 12px 9px' : '18px',
         border: `1px solid ${border}`,
         borderRadius: 13,
         background: card,
@@ -65,9 +69,9 @@ export default function AffiliateProductsGrid({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 11 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 9, fontWeight: 900, letterSpacing: '1.1px', color: '#e87918', marginBottom: 2 }}>PARTNER OFFERS</div>
+          <div style={{ fontSize: 9, fontWeight: 900, letterSpacing: '1.1px', color: '#e87918', marginBottom: 2 }}>ADVERTISEMENT · PARTNER OFFERS</div>
           <h2 style={{ margin: 0, color: text, fontFamily: 'Georgia,serif', fontSize: compact ? 19 : 25, lineHeight: 1.2 }}>Featured products & deals</h2>
-          <p style={{ margin: '3px 0 0', color: muted, fontSize: 11 }}>Discover offers from our partners.</p>
+          <p style={{ margin: '3px 0 0', color: muted, fontSize: 11 }}>Selected offers from NaijaToday partners.</p>
         </div>
         <a href="/deals" style={{ flex: '0 0 auto', color: darkMode ? '#fdba74' : '#b45309', fontSize: 11, fontWeight: 800, textDecoration: 'none' }}>All deals ↗</a>
       </div>
@@ -77,7 +81,8 @@ export default function AffiliateProductsGrid({
           className="naija-deal-track"
           style={{
             display: 'flex',
-            transform: `translateX(calc(${activeIndex} * -1 * var(--deal-step, 33.333333%)))`,
+            width: `${(products.length / visibleCount) * 100}%`,
+          transform: `translateX(-${(activeIndex * 100) / products.length}%)`,
             transition: 'transform 550ms cubic-bezier(.22,.75,.25,1)',
             willChange: 'transform',
           }}
@@ -86,7 +91,7 @@ export default function AffiliateProductsGrid({
             <article
               key={product.id}
               style={{
-                flex: '0 0 33.333333%',
+                flex: `0 0 ${100 / products.length}%`,
                 minWidth: 0,
                 padding: '0 6px',
                 display: 'flex',
@@ -116,7 +121,7 @@ export default function AffiliateProductsGrid({
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 9 }}>
         <span style={{ color: muted, fontSize: 9 }}>Affiliate links · NaijaToday may earn a commission at no extra cost to you.</span>
-        {products.length > 3 && (
+        {products.length > visibleCount && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 0 auto' }}>
             <span style={{ color: muted, fontSize: 10, fontVariantNumeric: 'tabular-nums' }}>{activeIndex + 1} / {maxIndex + 1}</span>
             <button type="button" aria-label="Previous deals" onClick={() => move(-1)} style={{ width: 26, height: 26, borderRadius: 7, border: `1px solid ${border}`, background: 'transparent', color: text, cursor: 'pointer' }}>‹</button>
@@ -124,17 +129,6 @@ export default function AffiliateProductsGrid({
           </div>
         )}
       </div>
-      <style>{`
-        @media (max-width: 680px) {
-          .naija-deal-track { --deal-step: 88%; }
-          .naija-deal-slide { flex-basis: 88% !important; }
-          .naija-deal-slide > div { min-height: 116px; }
-        }
-        @media (min-width: 681px) and (max-width: 900px) {
-          .naija-deal-track { --deal-step: 50%; }
-          .naija-deal-slide { flex-basis: 50% !important; }
-        }
-      `}</style>
     </section>
   );
 }
