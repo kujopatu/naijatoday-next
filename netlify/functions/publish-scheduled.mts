@@ -151,6 +151,7 @@ export async function publishFacebookQueue(supabase: any, queueItemId?: string) 
       let title = '';
       let summary = '';
       let link = '';
+      let imageUrl = '';
 
       if (item.content_type === 'article') {
         const { data: post, error } = await supabase.from('posts')
@@ -170,24 +171,51 @@ export async function publishFacebookQueue(supabase: any, queueItemId?: string) 
         title = thread.title || 'NaijaToday Forum Discussion';
         summary = plainText(thread.body || thread.preview).slice(0, 500);
         link = SITE_URL + '/forum/' + encodeURIComponent(String(thread.id));
+      } else if (item.content_type === 'affiliate_product') {
+        const { data: product, error } = await supabase.from('affiliate_products')
+          .select('id,title,description,image_url,affiliate_url,active')
+          .eq('id', item.content_id).maybeSingle();
+        if (error) throw error;
+        if (!product || product.active !== true) throw new Error('Affiliate product is no longer active.');
+        title = product.title || 'Featured offer';
+        summary = plainText(product.description).slice(0, 500);
+        link = product.affiliate_url;
+        imageUrl = product.image_url || '';
+        if (!/^https?:\/\//i.test(link || '')) throw new Error('Affiliate product URL is invalid.');
+        if (imageUrl && !/^https?:\/\//i.test(imageUrl)) throw new Error('Affiliate product image URL is invalid.');
       } else {
         throw new Error('Unsupported Facebook distribution content type.');
       }
 
-      const message = [
-        title,
-        summary,
-        'Join the conversation and read more on NaijaToday:',
-        link,
-        '#NaijaToday #NigeriaNews',
-      ].filter(Boolean).join('\n\n').slice(0, 1800);
+      const isAffiliateProduct = item.content_type === 'affiliate_product';
+      const message = isAffiliateProduct
+        ? [
+            title,
+            summary,
+            'Shop directly from this offer:',
+            link,
+            'Affiliate disclosure: NaijaToday may earn a commission if you purchase through this link.',
+            '#NaijaToday #Deals',
+          ].filter(Boolean).join('\\n\\n').slice(0, 1800)
+        : [
+            title,
+            summary,
+            'Join the conversation and read more on NaijaToday:',
+            link,
+            '#NaijaToday #NigeriaNews',
+          ].filter(Boolean).join('\\n\\n').slice(0, 1800);
 
-      const params = new URLSearchParams({
+      const params = new URLSearchParams(isAffiliateProduct && imageUrl ? {
+        caption: message,
+        url: imageUrl,
+        access_token: pageToken,
+      } : {
         message,
         link,
         access_token: pageToken,
       });
-      const response = await fetch('https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(pageId) + '/feed', {
+      const edge = isAffiliateProduct && imageUrl ? 'photos' : 'feed';
+      const response = await fetch('https://graph.facebook.com/' + graphVersion + '/' + encodeURIComponent(pageId) + '/' + edge, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: params.toString(),
