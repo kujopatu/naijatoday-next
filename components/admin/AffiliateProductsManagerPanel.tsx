@@ -33,6 +33,7 @@ export default function AffiliateProductsManagerPanel() {
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [communityShareItem, setCommunityShareItem] = useState<AffiliateProduct | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(blank);
   const [showForm, setShowForm] = useState(false);
@@ -177,30 +178,27 @@ export default function AffiliateProductsManagerPanel() {
     }
   };
 
-  const shareToCommunity = async (item: AffiliateProduct) => {
+  const shareToCommunity = (item: AffiliateProduct) => {
     if (!item.active) return;
-    const caption = [
-      item.title,
-      item.description?.trim(),
-      'Shop directly from this offer:',
-      item.affiliate_url,
-      'Affiliate disclosure: NaijaToday may earn a commission if you purchase through this link.',
-      '#NaijaToday #Deals',
-    ].filter(Boolean).join('\n\n');
+    setCommunityShareItem(item);
+  };
 
-    // Open destinations synchronously from the click so the browser does not block them.
-    window.open('https://www.facebook.com/groups/1727223841621859/', '_blank', 'noopener,noreferrer');
-    if (item.image_url) {
-      window.open(item.image_url, '_blank', 'noopener,noreferrer');
-    }
+  const communityCaption = communityShareItem ? [
+    communityShareItem.title,
+    communityShareItem.description?.trim(),
+    'Shop directly from this offer:',
+    communityShareItem.affiliate_url,
+    'Affiliate disclosure: NaijaToday may earn a commission if you purchase through this link.',
+    '#NaijaToday #Deals',
+  ].filter(Boolean).join('\n\n') : '';
 
+  const copyCommunityCaption = async () => {
+    if (!communityCaption) return;
     try {
-      await navigator.clipboard.writeText(caption);
-      showToast(item.image_url
-        ? 'Caption copied. In the Community, create a post, paste the caption and upload the image from the opened image tab.'
-        : 'Caption copied. In the Community, create a post and paste the caption. Add a product image if available.');
+      await navigator.clipboard.writeText(communityCaption);
+      showToast('Community post caption copied. Paste it into your Facebook Group post.');
     } catch {
-      showToast('Community opened, but automatic copying was blocked. Copy the product caption and affiliate link manually.');
+      showToast('Copy was blocked by your browser. Select and copy the caption from the preview.');
     }
   };
 
@@ -282,6 +280,27 @@ export default function AffiliateProductsManagerPanel() {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" disabled={saving || uploadingImage} onClick={save} style={{ background: G.green, color: '#fff', border: 0, borderRadius: 8, padding: '10px 18px', fontWeight: 800, cursor: 'pointer', opacity: saving ? .6 : 1 }}>{saving ? 'Saving…' : editingId ? 'Save changes' : 'Publish product'}</button>
             <button type="button" onClick={reset} style={{ background: 'transparent', color: text, border: `1px solid ${border}`, borderRadius: 8, padding: '10px 15px', cursor: 'pointer' }}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {communityShareItem && (
+        <div role="dialog" aria-modal="true" aria-label="Share product to NaijaToday Community" style={{ position: 'fixed', inset: 0, zIndex: 10000, background: 'rgba(0,0,0,.62)', display: 'grid', placeItems: 'center', padding: 16 }}>
+          <div style={{ width: 'min(100%, 560px)', maxHeight: '90vh', overflowY: 'auto', background: card, color: text, border: `1px solid ${border}`, borderRadius: 14, padding: 18, boxShadow: '0 20px 60px rgba(0,0,0,.3)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 17 }}>Share to NaijaToday Community</h3>
+              <button type="button" onClick={() => setCommunityShareItem(null)} aria-label="Close" style={{ border: `1px solid ${border}`, borderRadius: 8, background: 'transparent', color: text, padding: '6px 10px', cursor: 'pointer' }}>Close</button>
+            </div>
+            <p style={{ color: muted, fontSize: 12, lineHeight: 1.6 }}>Your post is prepared below. Copy the caption, open the community, create a post, paste the caption and attach the product image.</p>
+            {communityShareItem.image_url ? <img src={communityShareItem.image_url} alt={communityShareItem.title} style={{ width: '100%', maxHeight: 230, objectFit: 'contain', background: darkMode ? '#111827' : '#f1f5f9', borderRadius: 9, marginBottom: 12 }} /> : <div style={{ padding: 18, textAlign: 'center', border: `1px dashed ${border}`, borderRadius: 9, color: muted, fontSize: 12, marginBottom: 12 }}>No product image saved. You can still share the caption and link.</div>}
+            <label style={{ display: 'block', color: muted, fontSize: 11, fontWeight: 700, marginBottom: 6 }}>READY-TO-POST CAPTION</label>
+            <textarea readOnly value={communityCaption} rows={9} onFocus={e => e.currentTarget.select()} style={{ ...inputStyle, minHeight: 190, resize: 'vertical', whiteSpace: 'pre-wrap', lineHeight: 1.55 }} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <button type="button" onClick={() => void copyCommunityCaption()} style={{ background: '#1877f2', color: '#fff', border: 0, borderRadius: 8, padding: '10px 14px', fontWeight: 800, cursor: 'pointer' }}>Copy caption</button>
+              <button type="button" onClick={() => window.open('https://www.facebook.com/groups/1727223841621859/', '_blank', 'noopener,noreferrer')} style={{ background: G.green, color: '#fff', border: 0, borderRadius: 8, padding: '10px 14px', fontWeight: 800, cursor: 'pointer' }}>Open Community</button>
+              <button type="button" onClick={() => { if (communityShareItem.image_url) window.open(communityShareItem.image_url, '_blank', 'noopener,noreferrer'); else showToast('No product image is saved for this item.'); }} disabled={!communityShareItem.image_url} style={{ background: 'transparent', color: text, border: `1px solid ${border}`, borderRadius: 8, padding: '10px 14px', cursor: communityShareItem.image_url ? 'pointer' : 'not-allowed', opacity: communityShareItem.image_url ? 1 : .5 }}>Open product image</button>
+            </div>
+            <p style={{ color: muted, fontSize: 11, lineHeight: 1.5, marginBottom: 0 }}>Facebook requires you to publish the Group post yourself. The existing automatic Facebook Page sharing is unchanged.</p>
           </div>
         </div>
       )}
