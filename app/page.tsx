@@ -27,7 +27,7 @@ export default async function HomePage() {
     supabase.from('posts').select(FEED_POST_FIELDS).eq('published', true).order('created_at', { ascending: false }).limit(200),
     getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
     getPublishedCategoryNames().catch(() => []),
-    supabase.from('affiliate_products').select('*').eq('active', true).order('featured', { ascending: false }).order('sort_order', { ascending: true }).order('created_at', { ascending: false }).limit(4),
+    supabase.from('affiliate_products').select('*').eq('active', true).order('featured', { ascending: false }).order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
   ]);
 
   const allPosts = posts ?? [];
@@ -51,9 +51,9 @@ export default async function HomePage() {
       <div className="home-grid" style={{ maxWidth: 1240, margin: '0 auto', padding: '18px 18px 28px' }}>
         <main style={{ minWidth: 0 }}>
           <FeaturedCarousel posts={featuredList} />
+          <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
           <TrendingTicker />
           <JumiaAffiliateBanner />
-          <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
           <HomeFeed posts={allPosts} />
           <div style={{ marginTop: 24 }}>
             <PollsExperience featuredOnly />
