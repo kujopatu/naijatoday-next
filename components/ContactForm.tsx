@@ -58,6 +58,11 @@ export default function ContactForm() {
         <p style={{ fontSize: 14, color: '#8892a4', marginBottom: 32 }}>
           Have a story tip, partnership inquiry, or feedback? We&apos;d love to hear from you.
         </p>
+        <div style={{ color: text, fontSize: 14, lineHeight: 1.75, marginBottom: 24 }}>
+          <p style={{ margin: '0 0 12px' }}>Contact the NaijaToday team about news tips, corrections, right-of-reply requests, editorial complaints, partnerships or general feedback. We review messages and route them to the relevant desk. A submission or enquiry does not guarantee publication or a particular response time.</p>
+          <p style={{ margin: '0 0 12px' }}>For a new story idea or eyewitness account, use our <a href="/submit-story" style={{ color: G.green, fontWeight: 700 }}>Submit a Story page</a>. For a correction request, include the article link, the specific information you believe is incorrect and any reliable supporting evidence. For a right-of-reply request, identify the article and the person or organisation you represent.</p>
+          <p style={{ margin: 0 }}>Please do not send passwords, bank details, private records or material you are not authorised to share. You can also email <a href="mailto:kujopatu@gmail.com" style={{ color: G.green, fontWeight: 700 }}>kujopatu@gmail.com</a> directly.</p>
+        </div>
         <div
           style={{
             display: 'grid',
