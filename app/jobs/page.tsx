@@ -38,7 +38,7 @@ function deduplicateScholarships(items: Scholarship[]): Scholarship[] {
 
 export const metadata: Metadata = {
   title: 'Jobs & Scholarships — NaijaToday',
-  description: 'Latest job vacancies and scholarships open now in Nigeria.',
+  description: 'Find current job vacancies, graduate opportunities and scholarship openings in Nigeria, with application details and deadlines.',
 };
 
 export default async function JobsPage() {
@@ -57,6 +57,10 @@ export default async function JobsPage() {
       <SiteHeader articleCount={articleCount ?? 0} memberCount={memberCount ?? null} />
       <BreakingNewsBar />
       <CategoryPills />
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px 0' }}>
+        <h1 style={{ fontSize: 'clamp(28px,4vw,38px)', lineHeight: 1.15, fontFamily: 'Georgia,serif', margin: '0 0 8px' }}>Jobs and Scholarships in Nigeria</h1>
+        <p style={{ color: '#718096', fontSize: 14, lineHeight: 1.7, margin: 0 }}>Browse job vacancies and scholarship opportunities, check eligibility and deadlines, and follow the official application instructions provided by each organisation.</p>
+      </div>
       <JobsBoard jobs={currentJobs} scholarships={currentScholarships} />
     </>
   );
