@@ -49,14 +49,6 @@ export default async function HomePage() {
       <SiteHeader articleCount={headerStats.articleCount ?? allPosts.length} memberCount={headerStats.memberCount} />
       <BreakingNewsBar />
       <CategoryPills categoryNames={categoryNames} />
-      <div className="home-ad-row" style={{ maxWidth: 1240, margin: '0 auto', padding: '8px 18px 0' }}>
-        <div style={{ minWidth: 0 }}>
-          <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <JumiaAffiliateBanner compact />
-        </div>
-      </div>
       <div className="home-grid" style={{ maxWidth: 1240, margin: '0 auto', padding: '18px 18px 28px' }}>
         <main style={{ minWidth: 0 }}>
           <FeaturedCarousel posts={featuredList} />
@@ -64,6 +56,14 @@ export default async function HomePage() {
           <HomeFeed posts={allPosts} />
           <div style={{ marginTop: 24 }}>
             <PollsExperience featuredOnly />
+          </div>
+          <div className="home-ad-row" style={{ padding: '8px 0 0' }}>
+            <div style={{ minWidth: 0 }}>
+              <AffiliateProductsGrid products={(affiliateProducts ?? []) as AffiliateProduct[]} compact />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <JumiaAffiliateBanner compact />
+            </div>
           </div>
         </main>
         <aside>
