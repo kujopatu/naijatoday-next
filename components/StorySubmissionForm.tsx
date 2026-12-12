@@ -87,7 +87,7 @@ export default function StorySubmissionForm() {
       </div>
       <div style={field}><label style={label} htmlFor="tip-details">Tell us what happened *</label><textarea id="tip-details" required minLength={30} maxLength={10000} rows={7} value={form.details} onChange={e => update('details', e.target.value)} placeholder="Share the key facts. Tell us what you personally witnessed and what you learned from other sources." style={{ ...input, resize: 'vertical', lineHeight: 1.6 }} /><div style={{ color: muted, fontSize: 11, textAlign: 'right' }}>{form.details.length.toLocaleString()}/10,000</div></div>
       <div style={{ borderTop: `1px solid ${border}`, paddingTop: 18, marginTop: 8 }}>
-        <h3 style={{ color: text, fontSize: 16, margin: '0 0 6px' }}>Your contact details</h3>
+        <h2 style={{ color: text, fontSize: 16, margin: '0 0 6px' }}>Your contact details</h2>
         <p style={{ color: muted, fontSize: 12, lineHeight: 1.5, margin: '0 0 14px' }}>We use these details only to clarify or verify your submission. At least one contact method is required.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14 }}>
           <div style={field}><label style={label} htmlFor="tip-name">Your name *</label><input id="tip-name" required minLength={2} maxLength={100} value={form.name} onChange={e => update('name', e.target.value)} style={input} /></div>
