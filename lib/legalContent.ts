@@ -15,11 +15,11 @@ export const PRIVACY: [string, string][] = [
  ],
  [
   "4. Google AdSense & Third-Party Advertising",
-  "Google AdSense is not currently enabled and NaijaToday is not currently serving Google display advertisements. Monetag advertising scripts are also not currently running. If Google AdSense or another advertising service is introduced, this policy will be updated to explain the relevant providers, cookies, data use and available choices before advertising is activated. Google Analytics and the Meta Pixel are optional measurement tools and load only after a visitor accepts optional tools through the cookie banner. Visitors can decline optional tools or change their choice through Cookie Settings. For information about Google's data practices, visit https://policies.google.com/technologies/partner-sites. You can manage Google advertising settings at https://adssettings.google.com."
+  "Google AdSense is not currently enabled on NaijaToday, and the site is not currently serving Google display advertisements. Monetag advertising scripts are also paused and are not currently running. No advertising network is presently authorised to serve ads through this site. If Google AdSense, Monetag or another advertising service is activated in the future, this Privacy Policy will be updated to identify the relevant providers, explain their cookies and data use, and describe the choices available to visitors before the advertising service is enabled. Google Analytics and the Meta Pixel are optional measurement tools and load only after a visitor accepts optional tools through the cookie banner. Visitors can decline optional tools or change their choice through Cookie Settings. For information about Google's data practices, visit https://policies.google.com/technologies/partner-sites. You can manage Google advertising settings at https://adssettings.google.com."
  ],
  [
   "5. Cookies Policy",
-  "We use essential storage for functions such as authentication, security and saved preferences. Optional analytics and social-media measurement tools, including Google Analytics and the Meta Pixel, load only if you accept optional tools through the cookie banner. You can decline optional tools or change your choice later using Cookie Settings in the site footer. Advertising scripts are not currently running. Before introducing advertising technologies that require additional consent choices, we will implement the applicable advertising-consent controls and update this policy. Browser controls may also be used to manage or clear stored data."
+  "We use essential storage for functions such as authentication, security and saved preferences. Optional analytics and social-media measurement tools, including Google Analytics and the Meta Pixel, load only if you accept optional tools through the cookie banner. You can decline optional tools or change your choice later using Cookie Settings in the site footer. Google AdSense is not enabled, and Monetag advertising scripts are paused; neither service is currently serving ads on NaijaToday. Before any advertising technology is activated, we will update this policy and implement the applicable advertising-consent controls. Browser controls may also be used to manage or clear stored data."
  ],
  [
   "6. Data Sharing & Third-Party Services",
@@ -73,7 +73,7 @@ export const TERMS: [string, string][] = [
  ],
  [
   "6. Third-Party Links & Advertising",
-  "NaijaToday may link to third-party websites, including retailers and service providers. Some links may be affiliate links through which NaijaToday may earn a commission if a reader makes a qualifying purchase, at no additional cost to the reader. Affiliate relationships do not determine our editorial coverage. Sponsored placements and paid partnerships will be clearly identified. We do not control external websites, their content, or their privacy practices. Your interactions with third-party sites are governed by their own terms."
+  "NaijaToday may link to third-party websites, including retailers and service providers. Some links are affiliate links through which NaijaToday may earn a commission if a reader makes a qualifying purchase, at no additional cost to the reader. Affiliate relationships do not determine our editorial coverage. Any sponsored placement or paid partnership will be clearly identified. Google AdSense is not currently enabled, and Monetag advertising scripts are paused; neither service is currently serving ads on this site. We do not control external websites, their content, or their privacy practices. Your interactions with third-party sites are governed by their own terms."
  ],
  [
   "7. Disclaimer of Warranties",
@@ -107,7 +107,7 @@ export const DISCLAIMER: [string, string][] = [
  ],
  [
   "4. Advertising",
-  "Any sponsored placement or third-party advertisement does not constitute an endorsement by NaijaToday. Google AdSense is not currently enabled, and advertising scripts are not currently running. Any advertising service introduced later will be subject to applicable policies and consent controls."
+  "Any sponsored placement or third-party advertisement does not constitute an endorsement by NaijaToday. Google AdSense is not currently enabled, and Monetag advertising scripts are paused; neither service is currently serving ads on this site. Any advertising service introduced later will be disclosed and operated subject to applicable policies and consent controls."
  ],
  [
   "5. Affiliate Links",
