@@ -28,9 +28,9 @@ export default async function ResourcesPage() {
       <CategoryPills />
       <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div style={{ fontSize: 28, fontWeight: 700, fontFamily: 'Georgia,serif', marginBottom: 8 }}>
+          <h1 style={{ fontSize: 28, fontWeight: 700, fontFamily: 'Georgia,serif', margin: '0 0 8px' }}>
             📚 NaijaToday Business Resources
-          </div>
+          </h1>
           <div style={{ fontSize: 14, color: '#8892a4', maxWidth: 560, margin: '0 auto' }}>
             Practical guides and templates to help you register your business, access funding, and
             trade with confidence — written specifically for Nigerians.
