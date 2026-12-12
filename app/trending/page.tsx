@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import { supabase, PostPreview } from '@/lib/supabase';
 import { getSiteHeaderStats } from '@/lib/siteData';
 import SiteHeader from '@/components/SiteHeader';
@@ -6,7 +7,7 @@ import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
 import PostCard from '@/components/PostCard';
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'Trending — NaijaToday',
@@ -28,18 +29,25 @@ function scorePost(p: PostPreview): number {
 
 const TRENDING_POST_FIELDS = 'id,title,excerpt,category,image,author,read_time,breaking,hot,featured,published,views,upvotes,comments,created_at,tags,sponsored';
 
-export default async function TrendingPage() {
-  const [{ data: posts }, headerStats] = await Promise.all([
-    supabase
-      .from('posts')
+const getTrendingPosts = unstable_cache(
+  async () => {
+    const { data, error } = await supabase.from('posts')
       .select(TRENDING_POST_FIELDS)
       .eq('published', true)
       .order('created_at', { ascending: false })
-      .limit(300),
+      .limit(300);
+    if (error) throw new Error(`Could not load trending stories: ${error.message}`);
+    return (data ?? []) as PostPreview[];
+  },
+  ['naijatoday-trending-posts-v1'],
+  { revalidate: 60, tags: ['trending-posts'] }
+);
+
+export default async function TrendingPage() {
+  const [allPosts, headerStats] = await Promise.all([
+    getTrendingPosts(),
     getSiteHeaderStats().catch(() => ({ articleCount: null, memberCount: null })),
   ]);
-
-  const allPosts = (posts ?? []) as PostPreview[];
   const scored = allPosts
     .map((p) => ({ post: p, score: scorePost(p) }))
     .sort((a, b) => b.score - a.score);
