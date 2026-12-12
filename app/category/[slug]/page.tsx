@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : true;
 
   const title = `${cat.name} News — NaijaToday`;
-  const description = `Latest ${cat.name} news, updates and stories from Nigeria — NaijaToday.`;
+  const description = `Read the latest ${cat.name.toLowerCase()} news from Nigeria, with timely reports, explainers and updates selected for NaijaToday readers.`;
   return {
     title,
     description,
@@ -91,6 +91,8 @@ export default async function CategoryPage({ params }: Props) {
       <div className="home-grid" style={{ maxWidth: 1200, margin: '0 auto', padding: '20px 16px' }}>
         <main style={{ minWidth: 0 }}>
           <Breadcrumbs items={[{ label: cat.name }]} />
+          <h1 style={{ fontSize: 'clamp(28px,4vw,38px)', lineHeight: 1.15, fontFamily: 'Georgia,serif', margin: '18px 0 8px' }}>{cat.name} News in Nigeria</h1>
+          <p style={{ color: '#718096', fontSize: 14, lineHeight: 1.7, margin: '0 0 18px' }}>Latest {cat.name.toLowerCase()} reports, explainers and updates for readers in Nigeria and beyond.</p>
           <HomeFeed posts={allPosts} title={`${cat.icon} ${cat.name}`} />
         </main>
         <aside>
