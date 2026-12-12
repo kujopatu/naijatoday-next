@@ -5,6 +5,7 @@ import SiteHeader from '@/components/SiteHeader';
 import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
 import JobsBoard from '@/components/JobsBoard';
+import { getSiteHeaderStats } from '@/lib/siteData';
 
 export const revalidate = 300;
 
@@ -42,11 +43,10 @@ export const metadata: Metadata = {
 };
 
 export default async function JobsPage() {
-  const [{ data: jobs }, { data: scholarships }, { count: articleCount }, { count: memberCount }] = await Promise.all([
-    supabase.from('jobs').select('*').order('created_at', { ascending: false }).limit(500),
-    supabase.from('scholarships').select('*').order('created_at', { ascending: false }).limit(500),
-    supabase.from('posts').select('*', { count: 'exact', head: true }).eq('published', true),
-    supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'user'),
+  const [{ data: jobs }, { data: scholarships }, headerStats] = await Promise.all([
+    supabase.from('jobs').select('id,title,company,location,salary,type,deadline,category,logo,apply_url,experience_level').order('created_at', { ascending: false }).limit(500),
+    supabase.from('scholarships').select('id,title,provider,deadline,country,fully,level,apply_url').order('created_at', { ascending: false }).limit(500),
+    getSiteHeaderStats(),
   ]);
 
   const currentJobs = ((jobs ?? []) as Job[]).filter((job) => !hasExpiredDeadline(job.deadline));
@@ -54,7 +54,7 @@ export default async function JobsPage() {
 
   return (
     <>
-      <SiteHeader articleCount={articleCount ?? 0} memberCount={memberCount ?? null} />
+      <SiteHeader articleCount={headerStats.articleCount ?? 0} memberCount={headerStats.memberCount ?? null} />
       <BreakingNewsBar />
       <CategoryPills />
       <div style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px 0' }}>
