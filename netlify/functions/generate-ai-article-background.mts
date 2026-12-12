@@ -4,6 +4,14 @@ export const config = { background: true };
 
 const ADMIN_EMAIL = 'kujopatu@gmail.com';
 
+function truncateAtWord(value: string, max: number) {
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (text.length <= max) return text;
+  const shortened = text.slice(0, max + 1);
+  const lastSpace = shortened.lastIndexOf(' ');
+  return (lastSpace > Math.floor(max * 0.65) ? shortened.slice(0, lastSpace) : text.slice(0, max)).trim();
+}
+
 function wordCount(html: string) {
   return html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 }
@@ -288,6 +296,10 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'You are the newsroom drafting assistant for NaijaToday, a Nigerian digital news publication.',
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
+    'Original-value standard: do not turn one short source report into a long article by repeating the same facts, adding generic statements about what an event means, or using filler conclusions such as “broader implications” or “moving forward”. Every paragraph must contribute a distinct verified fact, useful explanation, sourced context, relevant Nigerian impact, or clearly attributed perspective. Avoid unsupported generalisations and speculation.',
+    'For consequential claims, legal matters, public safety, elections, health, finance or allegations, distinguish confirmed facts, attributed claims and unanswered questions. Use official or primary records when supplied. If sources conflict, explain the conflict rather than choosing a side. Never invent a response from a person or institution.',
+    'Use only the information actually supplied. Do not manufacture additional polling data, financial figures, legal provisions, biographies, quotes, dates, or expert opinions to meet a word target. If the available material cannot support an informative long-form article, return an editor note and request more reporting.',
+    'Write a concise, factual headline and SEO description that end on complete words and do not overpromise beyond the source material.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
     'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantial, in-depth article targeting 1,200-1,600 words; write up to 1,800 words when the verified material supports it. The minimum is 600 words, not a target. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 600-word article, return a concise editor note instead of manufacturing length; the editor must obtain more reporting before publication.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
@@ -423,8 +435,8 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     generated_excerpt: String(parsed.excerpt).slice(0, 500),
     generated_content: content,
     generated_category: String(parsed.category || item.category || 'Nigeria').slice(0, 80),
-    generated_seo_title: String(parsed.seo_title || parsed.title).slice(0, 70),
-    generated_seo_description: String(parsed.seo_description || parsed.excerpt).slice(0, 160),
+    generated_seo_title: truncateAtWord(String(parsed.seo_title || parsed.title), 70),
+    generated_seo_description: truncateAtWord(String(parsed.seo_description || parsed.excerpt), 160),
     generated_tags: Array.isArray(parsed.tags) ? parsed.tags.map((x: unknown) => String(x).slice(0, 40)).slice(0, 8) : [],
     generated_at: new Date().toISOString(),
     status: 'generated',
