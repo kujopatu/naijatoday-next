@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { unstable_cache } from 'next/cache';
 import { supabase } from '@/lib/supabase';
 import { ForumThread } from '@/lib/forum';
 import { G } from '@/lib/theme';
@@ -8,9 +9,23 @@ import BreakingNewsBar from '@/components/BreakingNewsBar';
 import CategoryPills from '@/components/CategoryPills';
 import ForumList from '@/components/ForumList';
 
-// Forum discussions are moderated frequently; always read the latest approved threads.
+// Forum discussions remain dynamic, but the public list is cached briefly to avoid
+// repeating a large Supabase read on every visitor request.
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+const getPublicForumThreads = unstable_cache(
+  async () => {
+    const { data, error } = await supabase.from('forum_threads')
+      .select('id,title,preview,category,author,replies,views,hot,pinned,closed,upvotes,created_at')
+      .neq('status', 'pending')
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(`Could not load forum threads: ${error.message}`);
+    return (data ?? []) as ForumThread[];
+  },
+  ['naijatoday-public-forum-threads-v1'],
+  { revalidate: 60, tags: ['public-forum-threads'] }
+);
 
 export const metadata: Metadata = {
   title: 'Forum — NaijaToday',
@@ -18,12 +33,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ForumPage() {
-  const [{ data: threads }, headerStats] = await Promise.all([
-    // Only approved threads are public; fetch only fields used by the forum list.
-    supabase.from('forum_threads')
-      .select('id,title,body,preview,category,author,author_email,replies,views,hot,pinned,closed,status,upvotes,created_at')
-      .neq('status', 'pending')
-      .order('created_at', { ascending: false }),
+  const [threads, headerStats] = await Promise.all([
+    getPublicForumThreads(),
     getSiteHeaderStats(),
   ]);
 
@@ -42,7 +53,7 @@ export default async function ForumPage() {
         >
           <h1 style={{ fontSize: 28, fontWeight: 700, fontFamily: 'Georgia,serif', margin: 0 }}>💬 Community Forum</h1>
         </div>
-        <ForumList threads={(threads ?? []) as ForumThread[]} />
+        <ForumList threads={threads} />
       </div>
     </>
   );
