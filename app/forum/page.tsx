@@ -40,7 +40,7 @@ export default async function ForumPage() {
             borderBottom: `2px solid ${G.green}`,
           }}
         >
-          <span style={{ fontSize: 22, fontWeight: 700, fontFamily: 'Georgia,serif' }}>💬 Community Forum</span>
+          <h1 style={{ fontSize: 28, fontWeight: 700, fontFamily: 'Georgia,serif', margin: 0 }}>💬 Community Forum</h1>
         </div>
         <ForumList threads={(threads ?? []) as ForumThread[]} />
       </div>
