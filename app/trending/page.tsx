@@ -10,7 +10,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Trending — NaijaToday',
-  description: 'Hot stories right now — engagement and recency combined.',
+  description: 'Catch up on trending Nigerian news and popular stories, ranked by recent reader interest and engagement on NaijaToday.',
 };
 
 // Ported exactly from the original TrendingPage's scoring function:
@@ -61,9 +61,9 @@ export default async function TrendingPage() {
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ fontSize: 18, fontWeight: 700, fontFamily: 'Georgia,serif' }}>
+          <h1 style={{ fontSize: 28, fontWeight: 700, fontFamily: 'Georgia,serif', margin: 0 }}>
             🔥 Trending Right Now
-          </span>
+          </h1>
           <span style={{ fontSize: 12, color: '#8892a4' }}>
             Hot stories — engagement & recency combined
           </span>
