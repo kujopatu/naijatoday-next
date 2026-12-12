@@ -4,7 +4,7 @@ import LegalDoc from '@/components/LegalDoc';
 import { DISCLAIMER } from '@/lib/legalContent';
 
 export const metadata: Metadata = { title: 'Disclaimer — NaijaToday', description: 'NaijaToday disclaimer.' };
-export const revalidate = 86400;
+export const revalidate = 300;
 
 export default function Page() {
   return (
