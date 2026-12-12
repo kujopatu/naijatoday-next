@@ -3,7 +3,7 @@ import PageShell from '@/components/PageShell';
 import LegalDoc from '@/components/LegalDoc';
 import { PRIVACY } from '@/lib/legalContent';
 
-export const metadata: Metadata = { title: 'Privacy Policy — NaijaToday', description: 'How NaijaToday collects, uses and protects your personal information.' };
+export const metadata: Metadata = { title: 'Privacy Policy — NaijaToday', description: 'Learn how NaijaToday collects, uses, stores and protects personal information, and how cookies, analytics and advertising choices work.' };
 export const revalidate = 300;
 
 export default function Page() {
