@@ -12,6 +12,14 @@ import JsonLd from '@/components/JsonLd';
 import { SITE_URL } from '@/lib/site';
 import { categorySlug, postPath } from '@/lib/posts';
 
+function truncateAtWord(value: string, max: number) {
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (text.length <= max) return text;
+  const shortened = text.slice(0, max + 1);
+  const lastSpace = shortened.lastIndexOf(' ');
+  return (lastSpace > Math.floor(max * 0.65) ? shortened.slice(0, lastSpace) : text.slice(0, max)).trim();
+}
+
 type Props = {
   params: Promise<{ category: string; slug: string }>;
 };
@@ -23,13 +31,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   // Link previews (WhatsApp, Facebook, X) carry the NaijaToday watermark, as on the old site.
   const image = new URL(toCloudinaryWm(post.image, 1200, 'jpg') ?? '/og-image.jpg', SITE_URL).toString();
-  const shareTitle = post.seo_title?.trim() || post.title;
-  const shareDescription = post.seo_description?.trim() || post.excerpt || undefined;
+  const shareTitle = truncateAtWord(post.seo_title?.trim() || post.title, 70);
+  const shareDescription = post.seo_description?.trim() ? truncateAtWord(post.seo_description.trim(), 160) : post.excerpt || undefined;
   const canonicalUrl = new URL(postPath(post), SITE_URL).toString();
 
   return {
-    title: `${post.seo_title?.trim() || post.title} | NaijaToday`,
-    description: post.seo_description?.trim() || post.excerpt || undefined,
+    title: `${shareTitle} | NaijaToday`,
+    description: shareDescription,
     keywords: post.tags?.length ? post.tags : [post.category, 'Nigeria news'].filter(Boolean),
     openGraph: {
       title: shareTitle,
