@@ -34,6 +34,14 @@ async function requireAdmin(request: NextRequest) {
   return !error && data.user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 }
 
+function truncateAtWord(value: string, max: number) {
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (text.length <= max) return text;
+  const shortened = text.slice(0, max + 1);
+  const lastSpace = shortened.lastIndexOf(' ');
+  return (lastSpace > Math.floor(max * 0.65) ? shortened.slice(0, lastSpace) : text.slice(0, max)).trim();
+}
+
 function cleanText(value: string) {
   return decodeXml(value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -152,6 +160,10 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     'You are the newsroom drafting assistant for NaijaToday, a Nigerian digital news publication.',
     'Create an ORIGINAL, publication-ready ' + (isLongForm ? 'LONG-FORM ARTICLE' : 'NEWS STORY') + ' using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
     'Do not copy source wording, invent quotes, invent statistics, fabricate events, or add unsupported specific claims. Clearly attribute source claims to the named publisher. Do not present allegations as proven facts. Use Nigerian/British English.',
+    'Original-value standard: do not stretch one short source report with repetition, generic commentary, speculative “implications”, or filler conclusions. Every paragraph must add a distinct verified fact, useful explanation, sourced context, relevant Nigerian impact, or clearly attributed perspective.',
+    'For consequential claims, legal matters, public safety, elections, health, finance or allegations, distinguish confirmed facts, attributed claims and unanswered questions. If sources conflict, explain the conflict. Never invent an official response, statistic, legal provision, quote, date or expert opinion.',
+    'If the available source material cannot support an informative long-form article, return an editor note requesting more reporting instead of manufacturing length.',
+    'Write complete, concise SEO fields; never cut a word in the middle.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
     'content_html must use only simple paragraphs and headings (p, h2, h3, strong, em, ul, li). ' + (isLongForm ? 'Write a substantial, in-depth article targeting 1,200-1,600 words; write up to 1,800 words when the verified material supports it. The minimum is 600 words, not a target. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad. If the source cannot support a responsible 600-word article, return an editor note rather than inventing detail; the editor must obtain more reporting before publication.' : 'Write a concise 350-600 word news report, prioritising verified facts and a clear news structure. If source details are limited, keep it shorter rather than filling gaps.') + ' Do not add an invented dateline.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
@@ -233,8 +245,8 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     excerpt: String(parsed.excerpt).slice(0, 500),
     content: cleanedContent,
     category: normalizeCategory(String(parsed.category || item.category || 'National')),
-    seo_title: String(parsed.seo_title || parsed.title).slice(0, 70),
-    seo_description: String(parsed.seo_description || parsed.excerpt).slice(0, 160),
+    seo_title: truncateAtWord(String(parsed.seo_title || parsed.title), 70),
+    seo_description: truncateAtWord(String(parsed.seo_description || parsed.excerpt), 160),
     tags: Array.isArray(parsed.tags) ? parsed.tags.map((x: unknown) => String(x).slice(0, 40)).slice(0, 8) : [],
   };
 }
