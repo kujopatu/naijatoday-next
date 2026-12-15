@@ -7,6 +7,58 @@ const dbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const ADMIN_EMAIL = 'kujopatu@gmail.com';
 
+function buildArticleTags(value: unknown, title: string, excerpt: string, content: string, category: string): string[] {
+  const cleanTag = (input: unknown) => String(input || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/^#+/, '')
+    .replace(/[^\p{L}\p{N}\s&'-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .slice(0, 40);
+  const stopWords = new Set([
+    'about','after','again','also','amid','been','being','before','could','from','have','into','just',
+    'more','most','over','said','says','that','their','them','then','there','these','they','this',
+    'those','than','the','was','were','what','when','where','which','while','will','with','would',
+    'your','you','for','and','but','are','not','has','had','its','his','her','she','him','who',
+    'why','how','all','any','can','may','new','one','two','out','per','via','its','our','they'
+  ]);
+  const result: string[] = [];
+  const add = (candidate: unknown) => {
+    const tag = cleanTag(candidate);
+    if (!tag || tag.length < 3 || stopWords.has(tag) || result.includes(tag)) return;
+    result.push(tag);
+  };
+
+  if (Array.isArray(value)) value.forEach(add);
+
+  const plain = [title, excerpt, content]
+    .join(' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, ' and ')
+    .toLowerCase();
+  const words = (plain.match(/[\p{L}\p{N}][\p{L}\p{N}'-]{2,}/gu) || [])
+    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
+  const titleWords = (title.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]{2,}/gu) || [])
+    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
+
+  // Prefer meaningful two-word phrases from the headline before single keywords.
+  for (let i = 0; i < titleWords.length - 1; i++) add(titleWords[i] + ' ' + titleWords[i + 1]);
+  for (const word of titleWords) add(word);
+  for (const word of words) {
+    if (result.length >= 6) break;
+    add(word);
+  }
+  add(category);
+  if (result.length < 3) {
+    add('Nigeria news');
+    add('NaijaToday');
+  }
+  return result.slice(0, 6);
+}
+
+
 async function recordAutomationEvent(db: any, action: string, detail: string, notify = false) {
   try {
     const { error } = await db.from('admin_activity_log').insert({
@@ -176,7 +228,7 @@ Extract: ${String(item.source_summary || '').slice(0,3000)}`;
   if(!raw) throw new Error('Gemini returned no text');
   const parsed=parseGeminiJson(raw);
   if(!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response missing article fields');
-  return {generated_title:String(parsed.title).slice(0,240),generated_excerpt:String(parsed.excerpt).slice(0,500),generated_content:cleanHtml(String(parsed.content_html)),generated_category:String(parsed.category||'Nigeria').slice(0,80),generated_seo_title:String(parsed.seo_title||parsed.title).slice(0,70),generated_seo_description:String(parsed.seo_description||parsed.excerpt).slice(0,160),generated_tags:Array.isArray(parsed.tags)?parsed.tags.map((x:unknown)=>String(x).slice(0,40)).slice(0,8):[],generated_at:new Date().toISOString(),status:'generated',updated_at:new Date().toISOString()};
+  return {generated_title:String(parsed.title).slice(0,240),generated_excerpt:String(parsed.excerpt).slice(0,500),generated_content:cleanHtml(String(parsed.content_html)),generated_category:String(parsed.category||'Nigeria').slice(0,80),generated_seo_title:String(parsed.seo_title||parsed.title).slice(0,70),generated_seo_description:String(parsed.seo_description||parsed.excerpt).slice(0,160),generated_tags:buildArticleTags(parsed.tags,String(parsed.title),String(parsed.excerpt),String(parsed.content_html),String(parsed.category||'National')),generated_at:new Date().toISOString(),status:'generated',updated_at:new Date().toISOString()};
 }
 
 export default async function collectAndDraftNews() {
