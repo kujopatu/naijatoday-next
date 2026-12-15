@@ -17,7 +17,7 @@ function buildArticleTags(value: unknown, title: string, excerpt: string, conten
   const cleanTag = (input: unknown) => String(input || '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/^#+/, '')
-    .replace(/[^\p{L}\p{N}\s&'-]/gu, ' ')
+    .replace(/[^a-z0-9\s&'-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
@@ -44,9 +44,9 @@ function buildArticleTags(value: unknown, title: string, excerpt: string, conten
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, ' and ')
     .toLowerCase();
-  const words = (plain.match(/[\p{L}\p{N}][\p{L}\p{N}'-]{2,}/gu) || [])
+  const words = (plain.match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
     .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
-  const titleWords = (title.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'-]{2,}/gu) || [])
+  const titleWords = (title.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
     .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
 
   // Prefer meaningful two-word phrases from the headline before single keywords.
