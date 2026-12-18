@@ -89,8 +89,18 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: "/article/how-to-avoid-real-estate-fraud-in-nigeria-even-celebrities-get-caught-out-4742e2",
+        destination: "/article/business/how-to-avoid-real-estate-fraud-in-nigeria-what-buyers-should-verify-c929d4",
+        permanent: true,
+      },
+      {
         source: "/article/business/how-to-avoid-real-estate-fraud-in-nigeria-even-celebrities-get-caught-out-4742e2",
-        destination: "/article/business/how-to-avoid-real-estate-fraud-in-nigeria-even-celebrities-get-caught-out-c929d4",
+        destination: "/article/business/how-to-avoid-real-estate-fraud-in-nigeria-what-buyers-should-verify-c929d4",
+        permanent: true,
+      },
+      {
+        source: "/article/sports/why-the-super-eagles-are-not-at-the-2026-world-cup-and-what-it-means-for-nigeria-349250",
+        destination: "/article/sports/why-nigeria-missed-the-2026-fifa-world-cup-super-eagles-qualifying-campaign-explained-e0bd0b",
         permanent: true,
       },
       {
