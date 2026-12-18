@@ -67,11 +67,20 @@ export default async function CategoryPage({ params }: Props) {
   const cat = findCategoryBySlug(slug);
   if (!cat) notFound();
 
-  const { data: posts, error: postsError } = await supabase
+  let postsQuery = supabase
     .from('posts')
     .select(FEED_POST_FIELDS)
-    .eq('published', true)
-    .in('category', categoryValues(cat.name))
+    .eq('published', true);
+
+  // Transport coverage may be filed under a broader desk; include stories
+  // whose headlines explicitly cover transport so this archive is useful.
+  if (cat.name === 'Transport') {
+    postsQuery = postsQuery.or('category.eq.Transport,title.ilike.%transport%');
+  } else {
+    postsQuery = postsQuery.in('category', categoryValues(cat.name));
+  }
+
+  const { data: posts, error: postsError } = await postsQuery
     .order('created_at', { ascending: false })
     .limit(200);
 
