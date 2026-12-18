@@ -1,6 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { supabase, Post } from '@/lib/supabase';
-import { CATEGORIES, normalizeCategory } from '@/lib/theme';
+import { CATEGORIES } from '@/lib/theme';
 
 export type RecentPost = Pick<Post, 'id' | 'title' | 'category' | 'tags' | 'image'>;
 
@@ -28,25 +28,10 @@ export const getSiteHeaderStats = unstable_cache(
   { revalidate: 3600, tags: ['site-header-stats'] }
 );
 
-// Navigation lists every configured category, including categories that
-// currently have no published stories. Archive metadata independently keeps
-// categories with fewer than three published stories out of search indexing.
+// Keep every configured category visible in navigation, even when it has
+// no published stories yet. Category metadata separately controls indexing.
 export const getPublishedCategoryNames = unstable_cache(
-  async (): Promise<string[]> => {
-    const { data, error } = await supabase
-      .from('posts')
-      .select('category')
-      .eq('published', true)
-      .order('created_at', { ascending: false })
-      .limit(500);
-
-    if (error) throw new Error(`Could not load published categories: ${error.message}`);
-
-    // Keep the published-category query as a health check, but do not use
-    // article counts to hide valid categories from the site's navigation.
-    for (const row of data ?? []) normalizeCategory(row.category, '');
-    return CATEGORIES.map((category) => category.name);
-  },
+  async (): Promise<string[]> => CATEGORIES.map((category) => category.name),
   ['naijatoday-published-category-names-v2'],
   { revalidate: 3600, tags: ['published-category-names'] }
 );
