@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { getPostByIdSuffix, postPath } from '@/lib/posts';
 
 type Props = {
@@ -17,7 +17,18 @@ export default async function LegacyArticlePage({ params }: Props) {
   const { category } = await params;
   const post = await getPostByIdSuffix(category);
 
-  if (!post) notFound();
+  if (!post) {
+    // The original record may no longer exist. Preserve the article title
+    // from a legacy URL and send readers to search instead of a dead 404.
+    const searchTitle = category
+      .replace(/-[0-9a-f]{6}$/i, '')
+      .replace(/-/g, ' ')
+      .trim();
+    if (/[0-9a-f]{6}$/i.test(category) && searchTitle.length > 5) {
+      redirect(`/search?q=${encodeURIComponent(searchTitle)}`);
+    }
+    notFound();
+  }
 
   permanentRedirect(postPath(post));
 }
