@@ -42,10 +42,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const cat = findCategoryBySlug(slug);
   if (!cat) return {};
 
-  const publishedCategories = await getPublishedCategoryNames().catch(() => null);
-  const hasEnoughPublishedStories = publishedCategories
-    ? publishedCategories.includes(cat.name)
-    : true;
+  const countQuery = supabase
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('published', true);
+  const countRequest = cat.name === 'Transport'
+    ? countQuery.or('category.eq.Transport,title.ilike.%transport%')
+    : countQuery.in('category', categoryValues(cat.name));
+  const { count: publishedCount, error: countError } = await countRequest;
+  const hasEnoughPublishedStories = !countError && (publishedCount ?? 0) >= 3;
 
   const title = `${cat.name} News — NaijaToday`;
   const description = `Read the latest ${cat.name.toLowerCase()} news from Nigeria, with timely reports, explainers and updates selected for NaijaToday readers.`;
