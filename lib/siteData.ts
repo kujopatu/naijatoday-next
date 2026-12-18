@@ -28,8 +28,9 @@ export const getSiteHeaderStats = unstable_cache(
   { revalidate: 3600, tags: ['site-header-stats'] }
 );
 
-// Share the published category list across homepage and category navigation.
-// The result is cached so navigation does not add a query on every render.
+// Navigation lists every configured category, including categories that
+// currently have no published stories. Archive metadata independently keeps
+// categories with fewer than three published stories out of search indexing.
 export const getPublishedCategoryNames = unstable_cache(
   async (): Promise<string[]> => {
     const { data, error } = await supabase
@@ -40,16 +41,13 @@ export const getPublishedCategoryNames = unstable_cache(
       .limit(500);
 
     if (error) throw new Error(`Could not load published categories: ${error.message}`);
-    const counts = new Map<string, number>();
-    for (const row of data ?? []) {
-      const name = normalizeCategory(row.category, '');
-      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    // Avoid thin archive links in primary navigation until a category has
-    // enough published material to provide a useful browsing experience.
-    return CATEGORIES.filter((category) => (counts.get(category.name) ?? 0) >= 3).map((category) => category.name);
+
+    // Keep the published-category query as a health check, but do not use
+    // article counts to hide valid categories from the site's navigation.
+    for (const row of data ?? []) normalizeCategory(row.category, '');
+    return CATEGORIES.map((category) => category.name);
   },
-  ['naijatoday-published-category-names-v1'],
+  ['naijatoday-published-category-names-v2'],
   { revalidate: 3600, tags: ['published-category-names'] }
 );
 
