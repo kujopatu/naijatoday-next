@@ -76,7 +76,8 @@ export default async function CategoryPage({ params }: Props) {
     .limit(200);
 
   const allPosts = posts ?? [];
-  if (!postsError && allPosts.length === 0) notFound();
+  // Known category archives remain valid landing pages even when empty.
+  // generateMetadata keeps archives with fewer than three published stories noindex.
 
   const [headerStats, categoryNames] = await Promise.all([
     getSiteHeaderStats().catch(() => ({ articleCount: allPosts.length, memberCount: null })),
