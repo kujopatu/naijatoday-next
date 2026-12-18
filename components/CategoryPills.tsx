@@ -15,7 +15,7 @@ export default function CategoryPills({ categoryNames = [] }: { categoryNames?: 
 
   return (
     <div style={{ background: darkMode ? '#111520' : '#fff', borderBottom: `1px solid ${border}`, position: 'relative' }}>
-      <nav aria-label="News categories" className="naija-category-scroll" style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', gap: 6, padding: '8px 16px', flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden', WebkitOverflowScrolling: 'touch' }}>
+      <nav aria-label="News categories" className="naija-category-scroll" style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', gap: 6, padding: '8px 16px', flexWrap: 'wrap', overflow: 'visible' }}>
         <Link href="/" aria-current={!activeCategorySlug ? 'page' : undefined} style={{ textDecoration: 'none', flex: '0 0 auto' }}>
           <span style={{
             display: 'inline-block',
