@@ -149,14 +149,10 @@ img { max-width: 100%; }
 
 @media (max-width: 680px) {
   .naija-category-scroll {
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
     padding-top: 7px !important;
     padding-bottom: 7px !important;
   }
-  .naija-category-scroll::-webkit-scrollbar { display: none; }
   .naija-category-scroll a { flex: 0 0 auto; }
 }

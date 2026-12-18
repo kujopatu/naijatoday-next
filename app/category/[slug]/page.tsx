@@ -42,10 +42,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const cat = findCategoryBySlug(slug);
   if (!cat) return {};
 
-  const publishedCategories = await getPublishedCategoryNames().catch(() => null);
-  const hasEnoughPublishedStories = publishedCategories
-    ? publishedCategories.includes(cat.name)
-    : true;
+  const countQuery = supabase
+    .from('posts')
+    .select('id', { count: 'exact', head: true })
+    .eq('published', true);
+  const countRequest = cat.name === 'Transport'
+    ? countQuery.or('category.eq.Transport,title.ilike.%transport%')
+    : countQuery.in('category', categoryValues(cat.name));
+  const { count: publishedCount, error: countError } = await countRequest;
+  const hasEnoughPublishedStories = !countError && (publishedCount ?? 0) >= 3;
 
   const title = `${cat.name} News — NaijaToday`;
   const description = `Read the latest ${cat.name.toLowerCase()} news from Nigeria, with timely reports, explainers and updates selected for NaijaToday readers.`;
@@ -67,11 +72,20 @@ export default async function CategoryPage({ params }: Props) {
   const cat = findCategoryBySlug(slug);
   if (!cat) notFound();
 
-  const { data: posts, error: postsError } = await supabase
+  let postsQuery = supabase
     .from('posts')
     .select(FEED_POST_FIELDS)
-    .eq('published', true)
-    .in('category', categoryValues(cat.name))
+    .eq('published', true);
+
+  // Transport coverage may be filed under a broader desk; include stories
+  // whose headlines explicitly cover transport so this archive is useful.
+  if (cat.name === 'Transport') {
+    postsQuery = postsQuery.or('category.eq.Transport,title.ilike.%transport%');
+  } else {
+    postsQuery = postsQuery.in('category', categoryValues(cat.name));
+  }
+
+  const { data: posts, error: postsError } = await postsQuery
     .order('created_at', { ascending: false })
     .limit(200);
 
