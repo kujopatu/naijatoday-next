@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getPostBySlug } from '@/lib/posts';
 import { getRecentPublishedPosts, getSiteHeaderStats } from '@/lib/siteData';
@@ -74,7 +74,19 @@ export async function generateStaticParams() {
 export default async function ArticlePage({ params }: Props) {
   const { category, slug } = await params;
   const post = await getPostBySlug(category, slug);
-  if (!post) notFound();
+  if (!post) {
+    // Older article records may have been removed or republished under a new ID.
+    // Preserve the headline from the legacy URL and offer a useful search result
+    // instead of leaving visitors and crawlers on a dead 404 page.
+    const legacyTitle = slug
+      .replace(/-[0-9a-f]{6}$/i, '')
+      .replace(/-/g, ' ')
+      .trim();
+    if (/[0-9a-f]{6}$/i.test(slug) && legacyTitle.length > 5) {
+      redirect(`/search?q=${encodeURIComponent(legacyTitle)}`);
+    }
+    notFound();
+  }
 
   // Normalize legacy article URLs (older punctuation/dash variants) to one stable URL.
   const canonicalPath = postPath(post);
