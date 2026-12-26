@@ -331,62 +331,148 @@ async function callGemini(
 
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
-  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 };
-  const prompt = [
+  const summary = String(item.source_summary || '').trim().slice(0, 1800);
+  const empty = { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 };
+  if (!headline) return empty;
+
+  const isCryptoAsAService = /\bcrypto(?:currency)?[\s-]+as[\s-]+a[\s-]+service\b|\bcaas\b/i.test(headline + ' ' + summary);
+  const commonRules = [
     'Research this story using Google Search grounding for a Nigerian newsroom.',
-    'Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting.',
-    'Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies.',
-    'When the headline says Crypto as a Service (Crypto-as-a-Service or CaaS), interpret it as a business and technology model for embedding cryptocurrency capabilities into another business through an external provider or infrastructure/API partner. Do NOT confuse it with Compliance as a Service or Communications as a Service.',
-    'For Crypto as a Service, research the actual service models separately where evidence exists: embedded crypto purchase/sale or exchange, hosted or white-label wallets, custody/key management, merchant payment acceptance, fiat/crypto conversion and on/off ramps, transfers, settlement, and API or infrastructure provision. Explain which party supplies the technology, contracts with the end customer, controls or safeguards assets, performs identity checks, and handles customer support only when sources establish those roles.',
-    'Research both the general business model and the Nigerian operating context. Prioritise current primary documents from the CBN, SEC Nigeria, Nigeria Revenue Service, NFIU and relevant legislation; use reputable technical documentation and independent reporting for product architecture, API integration, security and commercial trade-offs. Apply rules according to the asset and activity, and distinguish securities-related activities from non-security virtual-asset payment activities.',
-    'Do not assume every business that accepts crypto for its own goods or services is automatically a virtual-asset service provider. Check current official guidance on the distinction between using virtual assets for one’s own business and providing exchange, transfer, custody, payment or other services to customers. Do not turn a provider registration requirement into a claim that every merchant needs the same licence.',
-    'For API integration, identify publicly available standards or technical documentation by name and source. If API specifications, sandbox access or integration instructions are available only after provider onboarding, say so explicitly; never invent API standards, endpoints, protocols, fees, supported coins, settlement times or vendor capabilities.',
-    'Assess whether the verified reporting available in the search results is genuinely enough to support an original, responsible article of at least 1,600 substantive words without padding.',
-    'Set sufficient_for_full_article to true only when the evidence is detailed, directly relevant and broad enough for that length. A short source summary, repeated rewrites of one report, search snippets alone, or generic background are not sufficient.',
-    'Return ONLY valid JSON with keys research_brief, sufficient_for_full_article, missing_evidence. Do not invent documents, URLs, figures, quotes or conclusions.',
+    'Search for and retrieve multiple directly relevant source documents; do not rely on the supplied publisher summary or repeat its introductory paragraph.',
+    'Prefer original primary documents, regulator announcements, legislation, official statistics, provider developer documentation, technical papers and reputable independent reporting.',
+    'Use specific searches for each subtopic in this research pass. Return the most relevant sources as grounding citations, not just a general overview.',
+    'Infer the relevant regulator from the actual activity; do not assume CBN or SEC applies.',
+    'Do not invent documents, URLs, figures, API standards, endpoints, fees, supported assets, settlement times, quotes or regulatory conclusions.',
+    'A search snippet or un-retrieved document is a lead, not verified evidence. State when a document cannot be retrieved or when a provider keeps details behind onboarding.',
+    'Return ONLY valid JSON with keys research_brief, sufficient_for_full_article, missing_evidence. The brief must distinguish facts found in retrieved sources from unanswered questions.',
     'Headline: ' + headline,
-    'Summary: ' + String(item.source_summary || '').slice(0, 1800),
-  ].join('\n');
-  try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 3000 } }),
-      signal: AbortSignal.timeout(45000),
-    });
-    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 }; }
-    const payload: any = await response.json();
-    const candidate = payload?.candidates?.[0];
-    const responseText = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
-    let assessment: any = null;
-    try { assessment = parseGeminiJson(responseText, 'research assessment'); } catch { /* Keep generation available if the provider ignores JSON formatting. */ }
-    const brief = String(assessment?.research_brief || responseText).trim();
-    const sources: Array<{ title: string; url: string }> = [];
-    for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
-      const url = String(chunk?.web?.uri || '');
-      if (url && isApprovedSourceUrl(url) && !sources.some(s => s.url === url)) sources.push({ title: String(chunk?.web?.title || 'Source'), url });
-      if (sources.length >= 8) break;
-    }
-    const retrieved = await Promise.all(sources.map(async source => ({ source, body: await fetchSourceMaterial(source.url) })));
-    const extracts: string[] = [];
-    const retrievedSources: Array<{ title: string; url: string }> = [];
-    for (const result of retrieved) {
-      if (result.body.length >= 250) {
-        extracts.push('Grounded source (' + result.source.title + ', ' + result.source.url + '): ' + result.body.slice(0, 4000));
-        retrievedSources.push(result.source);
+    'Publisher summary (a lead only, not sufficient evidence): ' + summary,
+  ];
+
+  const passes = isCryptoAsAService ? [
+    {
+      name: 'Nigerian law and regulatory framework',
+      focus: [
+        'Search SEC Nigeria official website for current digital asset rules, virtual asset service provider requirements, licensing categories, securities classification and the Investments and Securities Act 2025.',
+        'Search CBN official website for current virtual asset service provider banking guidelines, permissible bank relationships, designated accounts, payment and settlement rules.',
+        'Search NFIU official website for AML/CFT obligations, customer due diligence, suspicious transaction reporting and relevant VASP guidance.',
+        'Search Nigeria Revenue Service / former FIRS official sources for current tax treatment and tax administration affecting digital asset businesses.',
+        'Identify dates, document titles, exact scope and the activities each rule covers. Do not imply every merchant accepting crypto for its own goods needs a VASP licence.',
+      ],
+    },
+    {
+      name: 'Crypto infrastructure providers and API documentation',
+      focus: [
+        'Search official developer documentation for Coinbase, Fireblocks, BitGo, Circle, Ripple, Zero Hash, Transak, MoonPay, Stripe and other relevant providers.',
+        'Find concrete documentation for embedded crypto purchase or sale, hosted or white-label wallets, custody and key management, on/off ramps, merchant payments, transfers, settlement, sandbox access and webhooks.',
+        'For each provider, identify the exact product/documentation page and what it actually supports. Separate a provider marketing page from technical API documentation.',
+        'Explain which integration details are publicly documented and which require commercial onboarding. Do not imply every provider offers every service or operates in Nigeria.',
+      ],
+    },
+    {
+      name: 'Implementation, controls and business trade-offs',
+      focus: [
+        'Find authoritative technical documentation on API authentication, OAuth or API keys where actually used, webhook verification and retries, idempotency, transaction state handling, reconciliation, custody/key controls, wallet security and incident response.',
+        'Search provider documentation and recognised standards bodies for relevant implementation guidance; name a standard only when a source directly supports its relevance.',
+        'Find sourced information on KYC/AML allocation, sanctions screening, fraud controls, customer support, liquidity, conversion spreads, transaction fees, volatility exposure, settlement timing and operational dependencies.',
+        'Build a practical integration lifecycle from verified provider documentation: provider due diligence, legal/activity mapping, sandbox testing, security review, reconciliation and monitoring. Do not invent endpoints or present generic best practice as a legal requirement.',
+      ],
+    },
+  ] : [{
+    name: 'Story-specific reporting',
+    focus: [
+      'Search for primary documents, official statistics, named experts, technical papers and independent reporting directly relevant to the headline.',
+      'Find multiple independent sources and retrieve the original documents where possible.',
+    ],
+  }];
+
+  const runPass = async (pass: { name: string; focus: string[] }) => {
+    const prompt = [...commonRules, 'Research pass: ' + pass.name, ...pass.focus].join('\n');
+    try {
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 2500 },
+        }),
+        signal: AbortSignal.timeout(45000),
+      });
+      if (!response.ok) {
+        console.warn('Grounded research pass unavailable:', pass.name, response.status);
+        return { name: pass.name, brief: '', assessment: null as any, sources: [] as Array<{ title: string; url: string }> };
       }
+      const payload: any = await response.json();
+      const candidate = payload?.candidates?.[0];
+      const responseText = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
+      let assessment: any = null;
+      try { assessment = parseGeminiJson(responseText, 'research assessment'); }
+      catch { /* Source extraction can still proceed when the model does not return valid JSON. */ }
+      const sources: Array<{ title: string; url: string }> = [];
+      for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
+        const url = String(chunk?.web?.uri || '');
+        if (url && isApprovedSourceUrl(url) && !sources.some(source => source.url === url)) {
+          sources.push({ title: String(chunk?.web?.title || 'Source'), url });
+        }
+      }
+      return {
+        name: pass.name,
+        brief: String(assessment?.research_brief || responseText).trim().slice(0, 3200),
+        assessment,
+        sources,
+      };
+    } catch (error) {
+      console.warn('Grounded research pass failed safely:', pass.name, error instanceof Error ? error.message : String(error));
+      return { name: pass.name, brief: '', assessment: null as any, sources: [] as Array<{ title: string; url: string }> };
     }
-    return {
-      material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\n\n').slice(0, 18000),
-      sources: retrievedSources,
-      sufficientForFullArticle: typeof assessment?.sufficient_for_full_article === 'boolean' ? assessment.sufficient_for_full_article : null,
-      missingEvidence: Array.isArray(assessment?.missing_evidence) ? assessment.missing_evidence.map((x: unknown) => String(x).slice(0, 180)).slice(0, 6) : [],
-      retrievedCount: retrievedSources.length,
-      foundCount: sources.length,
-    };
-  } catch (error) {
-    console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error));
-    return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 };
+  };
+
+  // Split broad crypto research into focused requests so Google Search grounding
+  // does not have to satisfy several unrelated searches in one prompt. Keep the
+  // requests parallel and bounded to avoid serial timeout accumulation.
+  const focusedPasses = isCryptoAsAService
+    ? passes.flatMap(pass => {
+        const groupSize = pass.name === 'Nigerian law and regulatory framework' ? 2 : 2;
+        const groups: string[][] = [];
+        for (let i = 0; i < pass.focus.length; i += groupSize) groups.push(pass.focus.slice(i, i + groupSize));
+        return groups.map((focus, index) => ({ name: pass.name + ' — focused search ' + (index + 1), focus }));
+      })
+    : passes;
+  const passResults = await Promise.all(focusedPasses.map(runPass));
+  const allSources = passResults.flatMap(result => result.sources);
+  const uniqueSources = [...new Map(allSources.map(source => [source.url, source])).values()].slice(0, 24);
+  const retrieved = await Promise.all(uniqueSources.map(async source => ({
+    source,
+    body: await fetchSourceMaterial(source.url),
+  })));
+
+  const extracts: string[] = [];
+  const retrievedSources: Array<{ title: string; url: string }> = [];
+  for (const result of retrieved) {
+    if (result.body.length >= 250) {
+      extracts.push('Retrieved source (' + result.source.title + ', ' + result.source.url + '): ' + result.body.slice(0, 3200));
+      retrievedSources.push(result.source);
+    }
   }
+  const briefs = passResults
+    .filter(result => result.brief)
+    .map(result => 'Research pass — ' + result.name + ': ' + result.brief);
+  const missingEvidence = [...new Set(passResults.flatMap(result =>
+    Array.isArray(result.assessment?.missing_evidence)
+      ? result.assessment.missing_evidence.map((value: unknown) => String(value).slice(0, 180))
+      : []
+  ))].slice(0, 10);
+  const assessments = passResults.map(result => result.assessment?.sufficient_for_full_article).filter((value): value is boolean => typeof value === 'boolean');
+
+  return {
+    material: [...briefs, 'Research retrieval diagnostics: ' + uniqueSources.length + ' approved source URLs discovered; ' + retrievedSources.length + ' source pages yielded readable text.', ...extracts].join('\n\n').slice(0, 48000),
+    sources: retrievedSources,
+    sufficientForFullArticle: assessments.length ? assessments.every(value => value) : null,
+    missingEvidence,
+    retrievedCount: retrievedSources.length,
+    foundCount: uniqueSources.length,
+  };
 }
 function escapeSourceText(value: string) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -418,7 +504,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
     ...relatedSources.map((source, index) => 'Additional corroborating report ' + (index + 1) + ' (' + source.publisher + ', ' + source.url + ', headline: ' + source.title + '): ' + source.material),
     groundedResearch.material ? 'Grounded research and primary-source extracts: ' + groundedResearch.material : '',
-  ].filter(Boolean).join('\n\n').slice(0, 42000);
+  ].filter(Boolean).join('\n\n').slice(0, 48000);
   const prompt = [
     'You are the newsroom drafting assistant for NaijaToday, a Nigerian digital news publication.',
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
@@ -462,7 +548,10 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const text = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
   if (!text) throw new Error('Gemini returned an empty response. Check the API key, model access and quota.');
   let parsed: any = parseGeminiJson(text, 'article');
-  if (parsed.editor_note && !parsed.content_html) throw new Error('Research check: the combined verified material is still insufficient for a responsible 1,600-word article. ' + String(parsed.editor_note).slice(0, 650));
+  if (parsed.editor_note && !parsed.content_html) {
+    const diagnostics = ' Research retrieval: ' + groundedResearch.foundCount + ' approved source URLs discovered; ' + groundedResearch.retrievedCount + ' readable source pages retrieved. Related reports retrieved: ' + relatedSources.length + '. Original publisher page text: ' + (fetchedSourceMaterial ? 'available' : 'not retrievable') + '.';
+    throw new Error('Research check: the combined verified material is still insufficient for a responsible 1,600-word article. ' + String(parsed.editor_note).slice(0, 520) + diagnostics);
+  }
   if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response was missing required article fields.');
   let content = safeHtml(String(parsed.content_html));
   let words = wordCount(content);
