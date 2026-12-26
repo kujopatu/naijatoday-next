@@ -388,46 +388,82 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
 
   const runPass = async (pass: { name: string; focus: string[] }) => {
     const prompt = [...commonRules, 'Research pass: ' + pass.name, ...pass.focus].join('\n');
-    try {
-      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          tools: [{ google_search: {} }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 2500 },
-        }),
-        signal: AbortSignal.timeout(45000),
-      });
-      if (!response.ok) {
-        console.warn('Grounded research pass unavailable:', pass.name, response.status);
-        return { name: pass.name, brief: '', assessment: null as any, sources: [] as Array<{ title: string; url: string }> };
-      }
-      const payload: any = await response.json();
-      const candidate = payload?.candidates?.[0];
-      const responseText = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
-      let assessment: any = null;
-      try { assessment = parseGeminiJson(responseText, 'research assessment'); }
-      catch { /* Source extraction can still proceed when the model does not return valid JSON. */ }
-      const sources: Array<{ title: string; url: string }> = [];
-      for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
-        const url = String(chunk?.web?.uri || '');
-        if (url && isApprovedSourceUrl(url) && !sources.some(source => source.url === url)) {
-          sources.push({ title: String(chunk?.web?.title || 'Source'), url });
+    // Only use a fallback explicitly configured for this deployment. Avoid
+    // guessing Gemini model IDs that may not be enabled for the project's API key.
+    const models = [...new Set([model, process.env.GEMINI_FALLBACK_MODEL].filter((value): value is string => !!value))];
+    let lastStatus = 0;
+    let lastError = '';
+    let bestResult: any = null;
+    const attemptDiagnostics: string[] = [];
+    for (const researchModel of models) {
+      try {
+        const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(researchModel) + ':generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 2500 },
+          }),
+          signal: AbortSignal.timeout(30000),
+        });
+        lastStatus = response.status;
+        if (!response.ok) {
+          lastError = (await response.text()).slice(0, 350);
+          attemptDiagnostics.push(researchModel + ': HTTP ' + response.status + ' — ' + lastError.slice(0, 180));
+          console.warn('Grounded research pass returned an error:', pass.name, researchModel, response.status, lastError);
+          continue;
         }
+        const payload: any = await response.json();
+        const candidate = payload?.candidates?.[0];
+        const responseText = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
+        let assessment: any = null;
+        try { assessment = parseGeminiJson(responseText, 'research assessment'); }
+        catch { /* Source extraction can still proceed when the model does not return valid JSON. */ }
+        const rawChunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const sources: Array<{ title: string; url: string }> = [];
+        const rejectedHosts: string[] = [];
+        for (const chunk of rawChunks) {
+          const url = String(chunk?.web?.uri || '');
+          if (!url) continue;
+          if (isApprovedSourceUrl(url)) {
+            if (!sources.some(source => source.url === url)) sources.push({ title: String(chunk?.web?.title || 'Source'), url });
+          } else {
+            try { rejectedHosts.push(new URL(url).hostname); } catch { rejectedHosts.push('invalid-url'); }
+          }
+        }
+        const result = {
+          name: pass.name,
+          brief: String(assessment?.research_brief || responseText).trim().slice(0, 3200),
+          assessment,
+          sources,
+          rawSourceCount: rawChunks.filter((chunk: any) => !!chunk?.web?.uri).length,
+          rejectedHosts: [...new Set(rejectedHosts)].slice(0, 8),
+          modelUsed: researchModel,
+          httpStatus: response.status,
+          error: '',
+        };
+        if (sources.length) return { ...result, error: attemptDiagnostics.join(' | ') };
+        // HTTP 200 is not enough: if grounding supplied no approved URLs, try
+        // the explicitly configured fallback rather than treating an empty result as success.
+        bestResult = result;
+        attemptDiagnostics.push(researchModel + ': HTTP 200, raw URLs ' + result.rawSourceCount + ', approved URLs 0' +
+          (result.rejectedHosts.length ? ', rejected domains ' + result.rejectedHosts.join(', ') : ''));
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        attemptDiagnostics.push(researchModel + ': ' + lastError.slice(0, 180));
+        console.warn('Grounded research pass failed:', pass.name, researchModel, lastError);
       }
-      return {
-        name: pass.name,
-        brief: String(assessment?.research_brief || responseText).trim().slice(0, 3200),
-        assessment,
-        sources,
-      };
-    } catch (error) {
-      console.warn('Grounded research pass failed safely:', pass.name, error instanceof Error ? error.message : String(error));
-      return { name: pass.name, brief: '', assessment: null as any, sources: [] as Array<{ title: string; url: string }> };
     }
+    if (bestResult) return { ...bestResult, error: attemptDiagnostics.join(' | ') };
+    return {
+      name: pass.name, brief: '', assessment: null as any,
+      sources: [] as Array<{ title: string; url: string }>,
+      rawSourceCount: 0, rejectedHosts: [] as string[],
+      modelUsed: models.join(', '), httpStatus: lastStatus,
+      error: attemptDiagnostics.join(' | ') || lastError || 'No research model returned a successful response.',
+    };
   };
-
   // Split broad crypto research into focused requests so Google Search grounding
   // does not have to satisfy several unrelated searches in one prompt. Keep the
   // requests parallel and bounded to avoid serial timeout accumulation.
@@ -472,6 +508,14 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
     missingEvidence,
     retrievedCount: retrievedSources.length,
     foundCount: uniqueSources.length,
+    diagnostics: passResults.map(result =>
+      result.name + ': HTTP ' + (result.httpStatus || 'n/a') +
+      ', model ' + result.modelUsed +
+      ', raw URLs ' + result.rawSourceCount +
+      ', approved ' + result.sources.length +
+      (result.rejectedHosts.length ? ', rejected domains ' + result.rejectedHosts.join(', ') : '') +
+      (result.error ? ', error ' + result.error.slice(0, 180) : '')
+    ).join(' | '),
   };
 }
 function escapeSourceText(value: string) {
@@ -549,7 +593,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   if (!text) throw new Error('Gemini returned an empty response. Check the API key, model access and quota.');
   let parsed: any = parseGeminiJson(text, 'article');
   if (parsed.editor_note && !parsed.content_html) {
-    const diagnostics = ' Research retrieval: ' + groundedResearch.foundCount + ' approved source URLs discovered; ' + groundedResearch.retrievedCount + ' readable source pages retrieved. Related reports retrieved: ' + relatedSources.length + '. Original publisher page text: ' + (fetchedSourceMaterial ? 'available' : 'not retrievable') + '.';
+    const diagnostics = ' Research retrieval: ' + groundedResearch.foundCount + ' approved source URLs discovered; ' + groundedResearch.retrievedCount + ' readable source pages retrieved. Related reports retrieved: ' + relatedSources.length + '. Original publisher page text: ' + (fetchedSourceMaterial ? 'available' : 'not retrievable') + '. Pass diagnostics: ' + String(groundedResearch.diagnostics || 'not available').slice(0, 1400);
     throw new Error('Research check: the combined verified material is still insufficient for a responsible 1,600-word article. ' + String(parsed.editor_note).slice(0, 520) + diagnostics);
   }
   if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response was missing required article fields.');
