@@ -388,13 +388,13 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
 
   const runPass = async (pass: { name: string; focus: string[] }) => {
     const prompt = [...commonRules, 'Research pass: ' + pass.name, ...pass.focus].join('\n');
-    const fallbackModels = [
-      process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite',
-      process.env.GEMINI_FALLBACK_MODEL_2 || 'gemini-3.1-flash-lite',
-    ];
-    const models = [...new Set([model, ...fallbackModels].filter(Boolean))];
+    // Only use a fallback explicitly configured for this deployment. Avoid
+    // guessing Gemini model IDs that may not be enabled for the project's API key.
+    const models = [...new Set([model, process.env.GEMINI_FALLBACK_MODEL].filter((value): value is string => !!value))];
     let lastStatus = 0;
     let lastError = '';
+    let bestResult: any = null;
+    const attemptDiagnostics: string[] = [];
     for (const researchModel of models) {
       try {
         const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(researchModel) + ':generateContent', {
@@ -405,11 +405,12 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
             tools: [{ google_search: {} }],
             generationConfig: { temperature: 0.1, maxOutputTokens: 2500 },
           }),
-          signal: AbortSignal.timeout(45000),
+          signal: AbortSignal.timeout(30000),
         });
         lastStatus = response.status;
         if (!response.ok) {
           lastError = (await response.text()).slice(0, 350);
+          attemptDiagnostics.push(researchModel + ': HTTP ' + response.status + ' — ' + lastError.slice(0, 180));
           console.warn('Grounded research pass returned an error:', pass.name, researchModel, response.status, lastError);
           continue;
         }
@@ -431,7 +432,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
             try { rejectedHosts.push(new URL(url).hostname); } catch { rejectedHosts.push('invalid-url'); }
           }
         }
-        return {
+        const result = {
           name: pass.name,
           brief: String(assessment?.research_brief || responseText).trim().slice(0, 3200),
           assessment,
@@ -442,16 +443,25 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
           httpStatus: response.status,
           error: '',
         };
+        if (sources.length) return { ...result, error: attemptDiagnostics.join(' | ') };
+        // HTTP 200 is not enough: if grounding supplied no approved URLs, try
+        // the explicitly configured fallback rather than treating an empty result as success.
+        bestResult = result;
+        attemptDiagnostics.push(researchModel + ': HTTP 200, raw URLs ' + result.rawSourceCount + ', approved URLs 0' +
+          (result.rejectedHosts.length ? ', rejected domains ' + result.rejectedHosts.join(', ') : ''));
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
+        attemptDiagnostics.push(researchModel + ': ' + lastError.slice(0, 180));
         console.warn('Grounded research pass failed:', pass.name, researchModel, lastError);
       }
     }
+    if (bestResult) return { ...bestResult, error: attemptDiagnostics.join(' | ') };
     return {
       name: pass.name, brief: '', assessment: null as any,
       sources: [] as Array<{ title: string; url: string }>,
       rawSourceCount: 0, rejectedHosts: [] as string[],
-      modelUsed: models.join(', '), httpStatus: lastStatus, error: lastError || 'No research model returned a successful response.',
+      modelUsed: models.join(', '), httpStatus: lastStatus,
+      error: attemptDiagnostics.join(' | ') || lastError || 'No research model returned a successful response.',
     };
   };
   // Split broad crypto research into focused requests so Google Search grounding
