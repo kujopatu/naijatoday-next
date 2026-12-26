@@ -331,7 +331,7 @@ async function callGemini(
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
   if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }> };
-  const prompt = ['Research this story using Google Search grounding for a Nigerian newsroom. Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting. Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies. Summarise only what sources establish, flag evidence gaps, and never invent facts or URLs.', 'Headline: ' + headline, 'Summary: ' + String(item.source_summary || '').slice(0, 1800)].join('\\n');
+  const prompt = ['Research this story using Google Search grounding for a Nigerian newsroom. Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting. Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies. Summarise only what sources establish, flag evidence gaps, and never invent facts or URLs.', 'Headline: ' + headline, 'Summary: ' + String(item.source_summary || '').slice(0, 1800)].join('\n');
   try {
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -350,7 +350,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
     }
     const extracts: string[] = [];
     for (const source of sources) { const body = await fetchSourceMaterial(source.url); if (body.length >= 250) extracts.push('Grounded source (' + source.title + ', ' + source.url + '): ' + body.slice(0, 4000)); }
-    return { material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\\n\\n').slice(0, 16000), sources };
+    return { material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\n\n').slice(0, 16000), sources };
   } catch (error) { console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error)); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
 }
 
