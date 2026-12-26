@@ -187,7 +187,7 @@ function appendSourceReferences(content: string, sources: Array<{ title: string;
     seen.add(source.url); return true;
   }).slice(0, 6).map(source => '<li><a href="' + escapeSourceText(new URL(source.url).toString()) + '" target="_blank" rel="noopener noreferrer">' + escapeSourceText(source.title || 'Read source') + '</a></li>');
   if (!items.length) return content;
-  const articleBody = content.replace(/<h2>\s*(?:Sources|References|Further Reading)\s*<\/h2>[\s\S]*$/i, '');
+  const articleBody = content.replace(/<h2\b[^>]*>\s*(?:Sources|References|Further Reading)\s*<\/h2>[\s\S]*$/i, '');
   return articleBody + '\n<h2>Sources</h2>\n<ul>' + items.join('') + '</ul>';
 }
 async function callGeminiWithFallback(key: string, model: string, requestBody: unknown) {
@@ -511,7 +511,7 @@ export async function POST(request: NextRequest) {
       const articleContent = safeHtml(String(body.content || item.generated_content));
       const format = body.format === 'article' ? 'article' : 'news';
       // A Sources heading and its bibliography do not count toward editorial length or section requirements.
-      const editorialContent = articleContent.replace(/<h2>\s*Sources\s*<\/h2>[\s\S]*$/i, '');
+      const editorialContent = articleContent.replace(/<h2\b[^>]*>\s*(?:Sources|References|Further Reading)\s*<\/h2>[\s\S]*$/i, '');
       const articleWords = editorialContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
       if (format === 'article' && articleWords < 1600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full Articles must contain at least 1,600 substantive words. Expand the draft with verified reporting before saving it, or select News brief.' }, { status: 400 });
       const articleH2Count = (editorialContent.match(/<h2\b/gi) || []).length;
