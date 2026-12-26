@@ -464,18 +464,18 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
       error: attemptDiagnostics.join(' | ') || lastError || 'No research model returned a successful response.',
     };
   };
-  // Split broad crypto research into focused requests so Google Search grounding
-  // does not have to satisfy several unrelated searches in one prompt. Keep the
-  // requests parallel and bounded to avoid serial timeout accumulation.
-  const focusedPasses = isCryptoAsAService
-    ? passes.flatMap(pass => {
-        const groupSize = pass.name === 'Nigerian law and regulatory framework' ? 2 : 2;
-        const groups: string[][] = [];
-        for (let i = 0; i < pass.focus.length; i += groupSize) groups.push(pass.focus.slice(i, i + groupSize));
-        return groups.map((focus, index) => ({ name: pass.name + ' — focused search ' + (index + 1), focus }));
-      })
-    : passes;
-  const passResults = await Promise.all(focusedPasses.map(runPass));
+  // Keep research to the three broad subject passes. The former seven-call
+  // split exhausted free-tier per-model daily quotas before article drafting.
+  // Run sequentially so a hard quota response stops further research requests.
+  const passResults: Awaited<ReturnType<typeof runPass>>[] = [];
+  for (const pass of passes) {
+    const result = await runPass(pass);
+    passResults.push(result);
+    if (/HTTP 429[\\s\\S]{0,300}(quota|exceeded|resource[_ ]exhausted)/i.test(result.error)) {
+      console.warn('Stopping grounded research early because Gemini reported a quota limit.', pass.name);
+      break;
+    }
+  }
   const allSources = passResults.flatMap(result => result.sources);
   const uniqueSources = [...new Map(allSources.map(source => [source.url, source])).values()].slice(0, 24);
   const retrieved = await Promise.all(uniqueSources.map(async source => ({
