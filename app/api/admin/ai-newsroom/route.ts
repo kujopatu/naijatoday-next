@@ -166,11 +166,30 @@ function parseFeed(xml: string) {
   }).filter(x => x.title && allowedUrl(x.link));
 }
 function safeHtml(input: string) {
-  return input
-    .replace(/<(script|style|iframe|object|embed|form|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
-    .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b)[^>]*>/gi, '')
-    .replace(/<(p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b[^>]*>/gi, '<$1>');
+  const linked = input.replace(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi, (_match, attributes, label) => {
+    const href = String(attributes).match(/\\bhref\\s*=\\s*["']([^"']+)["']/i)?.[1] || '';
+    try {
+      const url = new URL(href);
+      if (url.protocol !== 'https:' || url.username || url.password) return label;
+      const safeHref = url.toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      return '<a href="' + safeHref + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    } catch { return label; }
+  });
+  return linked
+    .replace(/<(script|style|iframe|object|embed|form|svg|math)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, '')
+    .replace(/<(?!\\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote|a)\\b)[^>]*>/gi, '')
+    .replace(/<(p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\\b[^>]*>/gi, '<$1>');
+}
+function escapeSourceText(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function appendSourceReferences(content: string, sources: Array<{ title: string; url: string }>) {
+  const seen = new Set<string>();
+  const items = sources.filter(source => {
+    if (!source.url || !allowedUrl(source.url) || seen.has(source.url)) return false;
+    seen.add(source.url); return true;
+  }).slice(0, 6).map(source => '<li><a href="' + escapeSourceText(new URL(source.url).toString()) + '" target="_blank" rel="noopener noreferrer">' + escapeSourceText(source.title || 'Read source') + '</a></li>');
+  return items.length ? content + '\\n<h2>Sources</h2>\\n<ul>' + items.join('') + '</ul>' : content;
 }
 async function callGeminiWithFallback(key: string, model: string, requestBody: unknown) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
@@ -292,6 +311,10 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     const h2Count = (cleanedContent.match(/<h2\b/gi) || []).length;
     if (h2Count < 3) throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections.');
   }
+  const sourceUrl = String(item.source_url || '');
+  cleanedContent = appendSourceReferences(cleanedContent, allowedUrl(sourceUrl)
+    ? [{ title: String(item.source_name || 'Original publisher') + ': ' + String(item.source_title || 'Original report'), url: sourceUrl }]
+    : []);
   return {
     title: String(parsed.title).slice(0, 240),
     excerpt: String(parsed.excerpt).slice(0, 500),
