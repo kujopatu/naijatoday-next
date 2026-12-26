@@ -70,7 +70,7 @@ function safeHtml(input: string) {
     const href = String(attributes).match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1] || '';
     try {
       const url = new URL(href);
-      if (url.protocol !== 'https:' || url.username || url.password) return label;
+      if (!isApprovedSourceUrl(url)) return label;
       const safeHref = url.toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;');
       return '<a href="' + safeHref + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
     } catch { return label; }
