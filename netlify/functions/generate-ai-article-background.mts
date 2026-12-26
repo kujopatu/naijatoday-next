@@ -472,7 +472,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   for (const pass of passes) {
     const result = await runPass(pass);
     passResults.push(result);
-    if (/HTTP 429[\s\S]{0,300}(quota|exceeded|resource[_ ]exhausted)/i.test(result.error)) {
+    if (/HTTP 429/i.test(result.error) && /(quota|exceeded|resource[_ ]exhausted)/i.test(result.error)) {
       console.warn('Stopping grounded research early because Gemini reported a quota limit.', pass.name);
       break;
     }
