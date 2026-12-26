@@ -330,30 +330,57 @@ async function callGemini(
 
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
-  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }> };
-  const prompt = ['Research this story using Google Search grounding for a Nigerian newsroom. Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting. Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies. Summarise only what sources establish, flag evidence gaps, and never invent facts or URLs.', 'Headline: ' + headline, 'Summary: ' + String(item.source_summary || '').slice(0, 1800)].join('\n');
+  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 };
+  const prompt = [
+    'Research this story using Google Search grounding for a Nigerian newsroom.',
+    'Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting.',
+    'Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies.',
+    'Assess whether the verified reporting available in the search results is genuinely enough to support an original, responsible article of at least 1,600 substantive words without padding.',
+    'Set sufficient_for_full_article to true only when the evidence is detailed, directly relevant and broad enough for that length. A short source summary, repeated rewrites of one report, search snippets alone, or generic background are not sufficient.',
+    'Return ONLY valid JSON with keys research_brief, sufficient_for_full_article, missing_evidence. Do not invent documents, URLs, figures, quotes or conclusions.',
+    'Headline: ' + headline,
+    'Summary: ' + String(item.source_summary || '').slice(0, 1800),
+  ].join('\n');
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const response = await fetch(\`https://generativelanguage.googleapis.com/v1beta/models/\${encodeURIComponent(model)}:generateContent\`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 3000 } }),
       signal: AbortSignal.timeout(45000),
     });
-    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
+    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 }; }
     const payload: any = await response.json();
     const candidate = payload?.candidates?.[0];
-    const brief = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
+    const responseText = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
+    let assessment: any = null;
+    try { assessment = parseGeminiJson(responseText, 'research assessment'); } catch { /* Keep generation available if the provider ignores JSON formatting. */ }
+    const brief = String(assessment?.research_brief || responseText).trim();
     const sources: Array<{ title: string; url: string }> = [];
     for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
       const url = String(chunk?.web?.uri || '');
       if (url && isApprovedSourceUrl(url) && !sources.some(s => s.url === url)) sources.push({ title: String(chunk?.web?.title || 'Source'), url });
-      if (sources.length >= 4) break;
+      if (sources.length >= 5) break;
     }
     const extracts: string[] = [];
-    for (const source of sources) { const body = await fetchSourceMaterial(source.url); if (body.length >= 250) extracts.push('Grounded source (' + source.title + ', ' + source.url + '): ' + body.slice(0, 4000)); }
-    return { material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\n\n').slice(0, 16000), sources };
-  } catch (error) { console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error)); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
+    const retrievedSources: Array<{ title: string; url: string }> = [];
+    for (const source of sources) {
+      const body = await fetchSourceMaterial(source.url);
+      if (body.length >= 250) {
+        extracts.push('Grounded source (' + source.title + ', ' + source.url + '): ' + body.slice(0, 4000));
+        retrievedSources.push(source);
+      }
+    }
+    return {
+      material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\n\n').slice(0, 18000),
+      sources: retrievedSources,
+      sufficientForFullArticle: typeof assessment?.sufficient_for_full_article === 'boolean' ? assessment.sufficient_for_full_article : null,
+      missingEvidence: Array.isArray(assessment?.missing_evidence) ? assessment.missing_evidence.map((x: unknown) => String(x).slice(0, 180)).slice(0, 6) : [],
+      retrievedCount: retrievedSources.length,
+    };
+  } catch (error) {
+    console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error));
+    return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 };
+  }
 }
-
 function escapeSourceText(value: string) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
@@ -373,6 +400,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const fetchedSourceMaterial = await fetchSourceMaterial(item.source_url);
   const relatedSources = await fetchRelatedSourceMaterial(item, db);
   const groundedResearch = await fetchGroundedResearchMaterial(item, key, model);
+  if (groundedResearch.sufficientForFullArticle === false) {
+    const missing = groundedResearch.missingEvidence.length
+      ? ' Missing evidence: ' + groundedResearch.missingEvidence.join('; ')
+      : ' Obtain more primary-source documents or independent corroborating reports.';
+    throw new Error('Research check: the available verified reporting is not sufficient for a responsible 1,600-word article.' + missing);
+  }
   const verifiedSourceMaterial = [
     String(item.source_summary || '').slice(0, 3500),
     fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
