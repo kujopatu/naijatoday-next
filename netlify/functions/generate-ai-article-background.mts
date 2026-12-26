@@ -3,6 +3,11 @@ import { createClient } from '@supabase/supabase-js';
 export const config = { background: true };
 
 const ADMIN_EMAIL = 'kujopatu@gmail.com';
+const APPROVED_SOURCE_DOMAINS = ['channelstv.com','premiumtimesng.com','punchng.com','guardian.ng','vanguardngr.com','thenationonlineng.net','thisdaylive.com','dailytrust.com','thecable.ng','businessday.ng','arise.tv','bbc.com','reuters.com','cbn.gov.ng','sec.gov.ng','nigerianstat.gov.ng','nigerialii.org','statehouse.gov.ng','finance.gov.ng','firs.gov.ng','ncc.gov.ng','nuprc.gov.ng','nerc.gov.ng','nigerianports.gov.ng','nihsa.gov.ng','who.int','worldbank.org','imf.org','afdb.org','unctad.org','un.org','oecd.org','bis.org','iosco.org'];
+function isApprovedSourceUrl(value: string | URL) {
+  try { const u = typeof value === 'string' ? new URL(value) : value; return u.protocol === 'https:' && !u.username && !u.password && APPROVED_SOURCE_DOMAINS.some(d => u.hostname === d || u.hostname.endsWith('.' + d)); }
+  catch { return false; }
+}
 
 function truncateAtWord(value: string, max: number) {
   const text = value.replace(/\s+/g, ' ').trim();
@@ -96,16 +101,7 @@ async function fetchSourceMaterial(sourceUrl: unknown) {
   if (typeof sourceUrl !== 'string' || !sourceUrl.trim()) return '';
   try {
     const parsed = new URL(sourceUrl);
-    const approvedDomains = [
-      'channelstv.com', 'premiumtimesng.com', 'punchng.com',
-      'guardian.ng', 'vanguardngr.com', 'thenationonlineng.net',
-      'thisdaylive.com', 'dailytrust.com', 'thecable.ng',
-      'businessday.ng', 'arise.tv', 'bbc.com', 'reuters.com',
-    ];
-    const approvedHost = approvedDomains.some(domain =>
-      parsed.hostname === domain || parsed.hostname.endsWith('.' + domain)
-    );
-    if (!approvedHost || parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+    if (!isApprovedSourceUrl(parsed) ||
         /^(localhost|.*\.localhost|.*\.local)$/i.test(parsed.hostname) ||
         /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(parsed.hostname) ||
         parsed.hostname === '::1') return '';
@@ -222,8 +218,8 @@ async function fetchRelatedSourceMaterial(item: Record<string, unknown>, db: any
       if (!feedUrl || feedUrl === primaryUrl) continue;
       try {
         const parsed = new URL(feedUrl);
-        const approved = ['channelstv.com','premiumtimesng.com','punchng.com','guardian.ng','vanguardngr.com','thenationonlineng.net','thisdaylive.com','dailytrust.com','thecable.ng','businessday.ng','arise.tv','bbc.com','reuters.com'];
-        if (parsed.protocol !== 'https:' || !approved.some(domain => parsed.hostname === domain || parsed.hostname.endsWith('.' + domain))) continue;
+        const approved = APPROVED_SOURCE_DOMAINS;
+        if (!isApprovedSourceUrl(parsed)) continue;
         const response = await fetch(parsed.toString(), {
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.1; +https://naijatodayblog.com.ng)', 'Accept': 'application/rss+xml,application/atom+xml,application/xml,text/xml' },
           signal: AbortSignal.timeout(7000),
@@ -239,7 +235,7 @@ async function fetchRelatedSourceMaterial(item: Record<string, unknown>, db: any
           if (!title || !link || link === primaryUrl) continue;
           let articleUrl: URL;
           try { articleUrl = new URL(link, parsed); } catch { continue; }
-          if (articleUrl.protocol !== 'https:' || !approved.some(domain => articleUrl.hostname === domain || articleUrl.hostname.endsWith('.' + domain))) continue;
+          if (!isApprovedSourceUrl(articleUrl)) continue;
           const terms = storyTerms(title);
           const shared = [...primaryTerms].filter(term => terms.has(term));
           const score = shared.length / Math.max(1, Math.min(primaryTerms.size, terms.size));
@@ -333,17 +329,45 @@ async function callGemini(
   throw new Error(lastError + ' All configured Gemini models and retries were exhausted. Check model availability and Gemini API quota.');
 }
 
+async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
+  const headline = String(item.source_title || '').trim();
+  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }> };
+  const prompt = ['Research this story using Google Search grounding for a Nigerian newsroom. Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting. Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies. Summarise only what sources establish, flag evidence gaps, and never invent facts or URLs.', 'Headline: ' + headline, 'Summary: ' + String(item.source_summary || '').slice(0, 1800)].join('\\n');
+  try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 3000 } }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
+    const payload: any = await response.json();
+    const candidate = payload?.candidates?.[0];
+    const brief = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
+    const sources: Array<{ title: string; url: string }> = [];
+    for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
+      const url = String(chunk?.web?.uri || '');
+      if (url && isApprovedSourceUrl(url) && !sources.some(s => s.url === url)) sources.push({ title: String(chunk?.web?.title || 'Source'), url });
+      if (sources.length >= 4) break;
+    }
+    const extracts: string[] = [];
+    for (const source of sources) { const body = await fetchSourceMaterial(source.url); if (body.length >= 250) extracts.push('Grounded source (' + source.title + ', ' + source.url + '): ' + body.slice(0, 4000)); }
+    return { material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\\n\\n').slice(0, 16000), sources };
+  } catch (error) { console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error)); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
+}
+
 async function generateArticle(item: Record<string, unknown>, db: any) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');
   const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
   const fetchedSourceMaterial = await fetchSourceMaterial(item.source_url);
   const relatedSources = await fetchRelatedSourceMaterial(item, db);
+  const groundedResearch = await fetchGroundedResearchMaterial(item, key, model);
   const verifiedSourceMaterial = [
     String(item.source_summary || '').slice(0, 3500),
     fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
     ...relatedSources.map((source, index) => 'Additional corroborating report ' + (index + 1) + ' (' + source.publisher + ', ' + source.url + ', headline: ' + source.title + '): ' + source.material),
-  ].filter(Boolean).join('\n\n').slice(0, 28000);
+    groundedResearch.material ? 'Grounded research and primary-source extracts: ' + groundedResearch.material : '',
+  ].filter(Boolean).join('\n\n').slice(0, 42000);
   const prompt = [
     'You are the newsroom drafting assistant for NaijaToday, a Nigerian digital news publication.',
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
@@ -365,6 +389,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Source feed category hint (may be absent; never treat it as a default): ' + String(item.category || 'Not supplied'),
     'Do not default to National. Infer the most accurate category from the headline and verified source material.',
     'When additional corroborating reports are supplied, distinguish their reporting and attribute relevant claims to the correct publisher. Do not imply independent confirmation unless the reports genuinely support the same fact.',
+    'Prefer original regulator, government, court, statistical agency and technical documents for claims within their authority. Cite source names and dates where available. A search snippet or un-retrieved document is not verified evidence. Do not name a regulator unless the subject and evidence show it is relevant.',
   ].join('\n');
   const payload = await callGemini(key, model, {
     systemInstruction: { parts: [{ text: 'Be a careful, neutral Nigerian newsroom editor. Never fabricate facts or sources.' }] },
