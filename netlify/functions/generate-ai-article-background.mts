@@ -389,7 +389,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   const runPass = async (pass: { name: string; focus: string[] }) => {
     const prompt = [...commonRules, 'Research pass: ' + pass.name, ...pass.focus].join('\n');
     try {
-      const response = await fetch(\`https://generativelanguage.googleapis.com/v1beta/models/\${encodeURIComponent(model)}:generateContent\`, {
+      const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
