@@ -412,6 +412,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
           lastError = (await response.text()).slice(0, 350);
           attemptDiagnostics.push(researchModel + ': HTTP ' + response.status + ' — ' + lastError.slice(0, 180));
           console.warn('Grounded research pass returned an error:', pass.name, researchModel, response.status, lastError);
+          if (response.status === 429 && /(quota|exceeded|resource[_ ]exhausted)/i.test(lastError)) break;
           continue;
         }
         const payload: any = await response.json();
