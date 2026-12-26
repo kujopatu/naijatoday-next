@@ -342,7 +342,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
     'Summary: ' + String(item.source_summary || '').slice(0, 1800),
   ].join('\n');
   try {
-    const response = await fetch(\`https://generativelanguage.googleapis.com/v1beta/models/\${encodeURIComponent(model)}:generateContent\`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 3000 } }),
       signal: AbortSignal.timeout(45000),
