@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 export const config = { background: true };
 
 const ADMIN_EMAIL = 'kujopatu@gmail.com';
-const APPROVED_SOURCE_DOMAINS = ['channelstv.com','premiumtimesng.com','punchng.com','guardian.ng','vanguardngr.com','thenationonlineng.net','thisdaylive.com','dailytrust.com','thecable.ng','businessday.ng','arise.tv','bbc.com','reuters.com','cbn.gov.ng','sec.gov.ng','nigerianstat.gov.ng','nigerialii.org','statehouse.gov.ng','finance.gov.ng','firs.gov.ng','nrs.gov.ng','nfiu.gov.ng','ncc.gov.ng','nuprc.gov.ng','nerc.gov.ng','nigerianports.gov.ng','nihsa.gov.ng','who.int','worldbank.org','imf.org','afdb.org','unctad.org','un.org','oecd.org','bis.org','iosco.org'];
+const APPROVED_SOURCE_DOMAINS = ['channelstv.com','premiumtimesng.com','punchng.com','guardian.ng','vanguardngr.com','thenationonlineng.net','thisdaylive.com','dailytrust.com','thecable.ng','businessday.ng','arise.tv','bbc.com','reuters.com','cbn.gov.ng','sec.gov.ng','nigerianstat.gov.ng','nigerialii.org','statehouse.gov.ng','finance.gov.ng','firs.gov.ng','nrs.gov.ng','nfiu.gov.ng','ncc.gov.ng','nuprc.gov.ng','nerc.gov.ng','nigerianports.gov.ng','nihsa.gov.ng','who.int','worldbank.org','imf.org','afdb.org','unctad.org','un.org','oecd.org','bis.org','iosco.org','coinbase.com','fireblocks.com','bitgo.com','circle.com','ripple.com','zerohash.com','transak.com','moonpay.com','stripe.com','paxos.com','blockchain.com','kraken.com','binance.com','gemini.com','chainalysis.com','elliptic.co','ledger.com','alchemy.com','quicknode.com'];
 function isApprovedSourceUrl(value: string | URL) {
   try { const u = typeof value === 'string' ? new URL(value) : value; return u.protocol === 'https:' && !u.username && !u.password && APPROVED_SOURCE_DOMAINS.some(d => u.hostname === d || u.hostname.endsWith('.' + d)); }
   catch { return false; }
@@ -108,13 +108,14 @@ async function fetchSourceMaterial(sourceUrl: unknown) {
 
     const response = await fetch(parsed.toString(), {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.1; +https://naijatodayblog.com.ng)',
-        'Accept': 'text/html,application/xhtml+xml',
+        'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.2; +https://naijatodayblog.com.ng)',
+        'Accept': 'text/html,application/xhtml+xml,text/plain',
       },
       signal: AbortSignal.timeout(10000),
-      redirect: 'error',
+      redirect: 'follow',
     });
-    if (!response.ok || !/text\/(html|plain)/i.test(response.headers.get('content-type') || '')) return '';
+    // Permit normal publisher redirects, but never trust content hosted outside the allowlist.
+    if (!response.ok || !isApprovedSourceUrl(response.url) || !/text\/(html|plain)/i.test(response.headers.get('content-type') || '')) return '';
     const html = (await response.text()).slice(0, 1500000);
 
     const decodeEntities = (value: string) => value
@@ -220,11 +221,11 @@ async function fetchRelatedSourceMaterial(item: Record<string, unknown>, db: any
         const parsed = new URL(feedUrl);
         if (!isApprovedSourceUrl(parsed)) continue;
         const response = await fetch(parsed.toString(), {
-          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.1; +https://naijatodayblog.com.ng)', 'Accept': 'application/rss+xml,application/atom+xml,application/xml,text/xml' },
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.2; +https://naijatodayblog.com.ng)', 'Accept': 'application/rss+xml,application/atom+xml,application/xml,text/xml' },
           signal: AbortSignal.timeout(7000),
-          redirect: 'error',
+          redirect: 'follow',
         });
-        if (!response.ok) continue;
+        if (!response.ok || !isApprovedSourceUrl(response.url)) continue;
         const xml = (await response.text()).slice(0, 500000);
         const blocks = [...xml.matchAll(new RegExp(String.raw`<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>`, 'gi'))].slice(0, 35);
         for (const match of blocks) {
@@ -363,15 +364,15 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
     for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
       const url = String(chunk?.web?.uri || '');
       if (url && isApprovedSourceUrl(url) && !sources.some(s => s.url === url)) sources.push({ title: String(chunk?.web?.title || 'Source'), url });
-      if (sources.length >= 5) break;
+      if (sources.length >= 8) break;
     }
+    const retrieved = await Promise.all(sources.map(async source => ({ source, body: await fetchSourceMaterial(source.url) })));
     const extracts: string[] = [];
     const retrievedSources: Array<{ title: string; url: string }> = [];
-    for (const source of sources) {
-      const body = await fetchSourceMaterial(source.url);
-      if (body.length >= 250) {
-        extracts.push('Grounded source (' + source.title + ', ' + source.url + '): ' + body.slice(0, 4000));
-        retrievedSources.push(source);
+    for (const result of retrieved) {
+      if (result.body.length >= 250) {
+        extracts.push('Grounded source (' + result.source.title + ', ' + result.source.url + '): ' + result.body.slice(0, 4000));
+        retrievedSources.push(result.source);
       }
     }
     return {
@@ -411,7 +412,8 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     const missing = groundedResearch.missingEvidence.length
       ? ' Missing evidence: ' + groundedResearch.missingEvidence.join('; ')
       : ' Obtain more primary-source documents or independent corroborating reports.';
-    throw new Error('Research check: the available verified reporting is not sufficient for a responsible 1,600-word article.' + missing);
+    const diagnostics = ` Research retrieval: ${groundedResearch.retrievedCount} of the approved grounded search results yielded readable source text.`;
+    throw new Error('Research check: the available verified reporting is not sufficient for a responsible 1,600-word article.' + diagnostics + missing);
   }
   const verifiedSourceMaterial = [
     String(item.source_summary || '').slice(0, 3500),
