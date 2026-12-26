@@ -13,6 +13,11 @@ const ALLOWED_SOURCE_DOMAINS = [
   'guardian.ng', 'vanguardngr.com', 'thenationonlineng.net',
   'thisdaylive.com', 'dailytrust.com', 'thecable.ng',
   'businessday.ng', 'arise.tv', 'bbc.com', 'reuters.com',
+  'cbn.gov.ng', 'sec.gov.ng', 'nigerianstat.gov.ng', 'nigerialii.org',
+  'statehouse.gov.ng', 'finance.gov.ng', 'firs.gov.ng', 'ncc.gov.ng',
+  'nuprc.gov.ng', 'nerc.gov.ng', 'nigerianports.gov.ng', 'nihsa.gov.ng',
+  'who.int', 'worldbank.org', 'imf.org', 'afdb.org', 'unctad.org',
+  'un.org', 'oecd.org', 'bis.org', 'iosco.org',
 ];
 
 function serviceClient() {
@@ -57,40 +62,32 @@ function buildArticleTags(value: unknown, title: string, excerpt: string, conten
     'more','most','over','said','says','that','their','them','then','there','these','they','this',
     'those','than','the','was','were','what','when','where','which','while','will','with','would',
     'your','you','for','and','but','are','not','has','had','its','his','her','she','him','who',
-    'why','how','all','any','can','may','new','one','two','out','per','via','its','our','they'
+    'why','how','all','any','can','may','new','one','two','out','per','via','our'
   ]);
   const result: string[] = [];
   const add = (candidate: unknown) => {
+    if (result.length >= 6) return;
     const tag = cleanTag(candidate);
     if (!tag || tag.length < 3 || stopWords.has(tag) || result.includes(tag)) return;
     result.push(tag);
   };
-
+  const titleWords = (title.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
+    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
+  // Build tags from the actual headline first; untrusted model-supplied tags
+  // previously occupied every slot and could contain truncated first letters.
+  for (let i = 0; i < titleWords.length - 1; i++) add(titleWords[i] + ' ' + titleWords[i + 1]);
+  for (const word of titleWords) add(word);
   if (Array.isArray(value)) value.forEach(add);
-
-  const plain = [title, excerpt, content]
-    .join(' ')
+  const plain = [excerpt, content].join(' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, ' and ')
     .toLowerCase();
   const words = (plain.match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
     .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
-  const titleWords = (title.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
-    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
-
-  // Prefer meaningful two-word phrases from the headline before single keywords.
-  for (let i = 0; i < titleWords.length - 1; i++) add(titleWords[i] + ' ' + titleWords[i + 1]);
-  for (const word of titleWords) add(word);
-  for (const word of words) {
-    if (result.length >= 6) break;
-    add(word);
-  }
+  for (const word of words) add(word);
   add(category);
-  if (result.length < 3) {
-    add('Nigeria news');
-    add('NaijaToday');
-  }
+  if (result.length < 3) { add('Nigeria news'); add('NaijaToday'); }
   return result.slice(0, 6);
 }
 
@@ -121,7 +118,7 @@ function attributeValue(xml: string, tag: string, attribute: string) {
 function allowedUrl(value: string) {
   try {
     const u = new URL(value);
-    return u.protocol === 'https:' && ALLOWED_SOURCE_DOMAINS.some(d => u.hostname === d || u.hostname.endsWith('.' + d));
+    return u.protocol === 'https:' && !u.username && !u.password && ALLOWED_SOURCE_DOMAINS.some(d => u.hostname === d || u.hostname.endsWith('.' + d));
   } catch { return false; }
 }
 function isVideoUrl(value: string) {
@@ -166,11 +163,32 @@ function parseFeed(xml: string) {
   }).filter(x => x.title && allowedUrl(x.link));
 }
 function safeHtml(input: string) {
-  return input
+  const linked = input.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_match, attributes, label) => {
+    const href = String(attributes).match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1] || '';
+    try {
+      const url = new URL(href);
+      if (!allowedUrl(url.toString())) return label;
+      const safeHref = url.toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      return '<a href="' + safeHref + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    } catch { return label; }
+  });
+  return linked
     .replace(/<(script|style|iframe|object|embed|form|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
-    .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b)[^>]*>/gi, '')
+    .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote|a)\b)[^>]*>/gi, '')
     .replace(/<(p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b[^>]*>/gi, '<$1>');
+}
+function escapeSourceText(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function appendSourceReferences(content: string, sources: Array<{ title: string; url: string }>) {
+  const seen = new Set<string>();
+  const items = sources.filter(source => {
+    if (!source.url || !allowedUrl(source.url) || seen.has(source.url)) return false;
+    seen.add(source.url); return true;
+  }).slice(0, 6).map(source => '<li><a href="' + escapeSourceText(new URL(source.url).toString()) + '" target="_blank" rel="noopener noreferrer">' + escapeSourceText(source.title || 'Read source') + '</a></li>');
+  if (!items.length) return content;
+  const articleBody = content.replace(/<h2\b[^>]*>\s*(?:Sources|References|Further Reading)\s*<\/h2>[\s\S]*$/i, '');
+  return articleBody + '\n<h2>Sources</h2>\n<ul>' + items.join('') + '</ul>';
 }
 async function callGeminiWithFallback(key: string, model: string, requestBody: unknown) {
   const fallback = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
@@ -292,6 +310,10 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     const h2Count = (cleanedContent.match(/<h2\b/gi) || []).length;
     if (h2Count < 3) throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections.');
   }
+  const sourceUrl = String(item.source_url || '');
+  cleanedContent = appendSourceReferences(cleanedContent, allowedUrl(sourceUrl)
+    ? [{ title: String(item.source_name || 'Original publisher') + ': ' + String(item.source_title || 'Original report'), url: sourceUrl }]
+    : []);
   return {
     title: String(parsed.title).slice(0, 240),
     excerpt: String(parsed.excerpt).slice(0, 500),
@@ -488,9 +510,11 @@ export async function POST(request: NextRequest) {
       const excerpt = String(body.excerpt || item.generated_excerpt || '').trim().slice(0, 500);
       const articleContent = safeHtml(String(body.content || item.generated_content));
       const format = body.format === 'article' ? 'article' : 'news';
-      const articleWords = articleContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+      // A Sources heading and its bibliography do not count toward editorial length or section requirements.
+      const editorialContent = articleContent.replace(/<h2\b[^>]*>\s*(?:Sources|References|Further Reading)\s*<\/h2>[\s\S]*$/i, '');
+      const articleWords = editorialContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
       if (format === 'article' && articleWords < 1600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full Articles must contain at least 1,600 substantive words. Expand the draft with verified reporting before saving it, or select News brief.' }, { status: 400 });
-      const articleH2Count = (articleContent.match(/<h2\b/gi) || []).length;
+      const articleH2Count = (editorialContent.match(/<h2\b/gi) || []).length;
       if (format === 'article' && articleH2Count < 3) return NextResponse.json({ error: 'This article has only ' + articleH2Count + ' H2 sections. Add at least 3 useful, distinct sections before saving it as a full article.' }, { status: 400 });
       const category = normalizeCategory(String(body.category || item.generated_category || 'National'));
       if (!title || !excerpt || !articleContent) return NextResponse.json({ error: 'Headline, summary and article body are required.' }, { status: 400 });

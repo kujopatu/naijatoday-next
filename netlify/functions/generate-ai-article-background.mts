@@ -32,40 +32,32 @@ function buildArticleTags(value: unknown, title: string, excerpt: string, conten
     'more','most','over','said','says','that','their','them','then','there','these','they','this',
     'those','than','the','was','were','what','when','where','which','while','will','with','would',
     'your','you','for','and','but','are','not','has','had','its','his','her','she','him','who',
-    'why','how','all','any','can','may','new','one','two','out','per','via','its','our','they'
+    'why','how','all','any','can','may','new','one','two','out','per','via','our'
   ]);
   const result: string[] = [];
   const add = (candidate: unknown) => {
+    if (result.length >= 6) return;
     const tag = cleanTag(candidate);
     if (!tag || tag.length < 3 || stopWords.has(tag) || result.includes(tag)) return;
     result.push(tag);
   };
-
+  const titleWords = (title.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
+    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
+  // Build tags from the actual headline first; untrusted model-supplied tags
+  // previously occupied every slot and could contain truncated first letters.
+  for (let i = 0; i < titleWords.length - 1; i++) add(titleWords[i] + ' ' + titleWords[i + 1]);
+  for (const word of titleWords) add(word);
   if (Array.isArray(value)) value.forEach(add);
-
-  const plain = [title, excerpt, content]
-    .join(' ')
+  const plain = [excerpt, content].join(' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, ' and ')
     .toLowerCase();
   const words = (plain.match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
     .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
-  const titleWords = (title.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
-    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
-
-  // Prefer meaningful two-word phrases from the headline before single keywords.
-  for (let i = 0; i < titleWords.length - 1; i++) add(titleWords[i] + ' ' + titleWords[i + 1]);
-  for (const word of titleWords) add(word);
-  for (const word of words) {
-    if (result.length >= 6) break;
-    add(word);
-  }
+  for (const word of words) add(word);
   add(category);
-  if (result.length < 3) {
-    add('Nigeria news');
-    add('NaijaToday');
-  }
+  if (result.length < 3) { add('Nigeria news'); add('NaijaToday'); }
   return result.slice(0, 6);
 }
 
@@ -74,10 +66,18 @@ function wordCount(html: string) {
 }
 
 function safeHtml(input: string) {
-  return input
+  const linked = input.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_match, attributes, label) => {
+    const href = String(attributes).match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1] || '';
+    try {
+      const url = new URL(href);
+      if (!isApprovedSourceUrl(url)) return label;
+      const safeHref = url.toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      return '<a href="' + safeHref + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    } catch { return label; }
+  });
+  return linked
     .replace(/<(script|style|iframe|object|embed|form|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
-    .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b)[^>]*>/gi, '')
+    .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote|a)\b)[^>]*>/gi, '')
     .replace(/<(p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b[^>]*>/gi, '<$1>');
 }
 
@@ -330,28 +330,69 @@ async function callGemini(
 
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
-  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }> };
-  const prompt = ['Research this story using Google Search grounding for a Nigerian newsroom. Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting. Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies. Summarise only what sources establish, flag evidence gaps, and never invent facts or URLs.', 'Headline: ' + headline, 'Summary: ' + String(item.source_summary || '').slice(0, 1800)].join('\n');
+  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 };
+  const prompt = [
+    'Research this story using Google Search grounding for a Nigerian newsroom.',
+    'Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting.',
+    'Infer the relevant regulator from the actual subject; do not assume CBN or SEC applies.',
+    'Assess whether the verified reporting available in the search results is genuinely enough to support an original, responsible article of at least 1,600 substantive words without padding.',
+    'Set sufficient_for_full_article to true only when the evidence is detailed, directly relevant and broad enough for that length. A short source summary, repeated rewrites of one report, search snippets alone, or generic background are not sufficient.',
+    'Return ONLY valid JSON with keys research_brief, sufficient_for_full_article, missing_evidence. Do not invent documents, URLs, figures, quotes or conclusions.',
+    'Headline: ' + headline,
+    'Summary: ' + String(item.source_summary || '').slice(0, 1800),
+  ].join('\n');
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    const response = await fetch(\`https://generativelanguage.googleapis.com/v1beta/models/\${encodeURIComponent(model)}:generateContent\`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 3000 } }),
       signal: AbortSignal.timeout(45000),
     });
-    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
+    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 }; }
     const payload: any = await response.json();
     const candidate = payload?.candidates?.[0];
-    const brief = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
+    const responseText = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
+    let assessment: any = null;
+    try { assessment = parseGeminiJson(responseText, 'research assessment'); } catch { /* Keep generation available if the provider ignores JSON formatting. */ }
+    const brief = String(assessment?.research_brief || responseText).trim();
     const sources: Array<{ title: string; url: string }> = [];
     for (const chunk of candidate?.groundingMetadata?.groundingChunks || []) {
       const url = String(chunk?.web?.uri || '');
       if (url && isApprovedSourceUrl(url) && !sources.some(s => s.url === url)) sources.push({ title: String(chunk?.web?.title || 'Source'), url });
-      if (sources.length >= 4) break;
+      if (sources.length >= 5) break;
     }
     const extracts: string[] = [];
-    for (const source of sources) { const body = await fetchSourceMaterial(source.url); if (body.length >= 250) extracts.push('Grounded source (' + source.title + ', ' + source.url + '): ' + body.slice(0, 4000)); }
-    return { material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\n\n').slice(0, 16000), sources };
-  } catch (error) { console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error)); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
+    const retrievedSources: Array<{ title: string; url: string }> = [];
+    for (const source of sources) {
+      const body = await fetchSourceMaterial(source.url);
+      if (body.length >= 250) {
+        extracts.push('Grounded source (' + source.title + ', ' + source.url + '): ' + body.slice(0, 4000));
+        retrievedSources.push(source);
+      }
+    }
+    return {
+      material: [brief ? 'Google Search-grounded research brief (cross-check against source extracts): ' + brief.slice(0, 5000) : '', ...extracts].filter(Boolean).join('\n\n').slice(0, 18000),
+      sources: retrievedSources,
+      sufficientForFullArticle: typeof assessment?.sufficient_for_full_article === 'boolean' ? assessment.sufficient_for_full_article : null,
+      missingEvidence: Array.isArray(assessment?.missing_evidence) ? assessment.missing_evidence.map((x: unknown) => String(x).slice(0, 180)).slice(0, 6) : [],
+      retrievedCount: retrievedSources.length,
+    };
+  } catch (error) {
+    console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error));
+    return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 };
+  }
+}
+function escapeSourceText(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function appendSourceReferences(content: string, sources: Array<{ title: string; url: string }>) {
+  const seen = new Set<string>();
+  const items = sources.filter(source => {
+    if (!source.url || !isApprovedSourceUrl(source.url) || seen.has(source.url)) return false;
+    seen.add(source.url); return true;
+  }).slice(0, 8).map(source => '<li><a href="' + escapeSourceText(new URL(source.url).toString()) + '" target="_blank" rel="noopener noreferrer">' + escapeSourceText(source.title || 'Read source') + '</a></li>');
+  if (!items.length) return content;
+  const articleBody = content.replace(/<h2>\s*(?:Sources|References|Further Reading)\s*<\/h2>[\s\S]*$/i, '');
+  return articleBody + '\n<h2>Sources</h2>\n<ul>' + items.join('') + '</ul>';
 }
 
 async function generateArticle(item: Record<string, unknown>, db: any) {
@@ -361,6 +402,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const fetchedSourceMaterial = await fetchSourceMaterial(item.source_url);
   const relatedSources = await fetchRelatedSourceMaterial(item, db);
   const groundedResearch = await fetchGroundedResearchMaterial(item, key, model);
+  if (groundedResearch.sufficientForFullArticle === false) {
+    const missing = groundedResearch.missingEvidence.length
+      ? ' Missing evidence: ' + groundedResearch.missingEvidence.join('; ')
+      : ' Obtain more primary-source documents or independent corroborating reports.';
+    throw new Error('Research check: the available verified reporting is not sufficient for a responsible 1,600-word article.' + missing);
+  }
   const verifiedSourceMaterial = [
     String(item.source_summary || '').slice(0, 3500),
     fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
@@ -506,6 +553,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   if (h2Count < 3) {
     throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections; retry generation.');
   }
+  const sourceReferences = [
+    { title: String(item.source_name || 'Original report') + ': ' + String(item.source_title || 'Original report'), url: String(item.source_url || '') },
+    ...relatedSources.map(source => ({ title: source.publisher + ': ' + source.title, url: source.url })),
+    ...groundedResearch.sources,
+  ];
+  content = appendSourceReferences(content, sourceReferences);
   return {
     generated_title: String(parsed.title).slice(0, 240),
     generated_excerpt: String(parsed.excerpt).slice(0, 500),
