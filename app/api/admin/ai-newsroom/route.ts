@@ -57,40 +57,32 @@ function buildArticleTags(value: unknown, title: string, excerpt: string, conten
     'more','most','over','said','says','that','their','them','then','there','these','they','this',
     'those','than','the','was','were','what','when','where','which','while','will','with','would',
     'your','you','for','and','but','are','not','has','had','its','his','her','she','him','who',
-    'why','how','all','any','can','may','new','one','two','out','per','via','its','our','they'
+    'why','how','all','any','can','may','new','one','two','out','per','via','our'
   ]);
   const result: string[] = [];
   const add = (candidate: unknown) => {
+    if (result.length >= 6) return;
     const tag = cleanTag(candidate);
     if (!tag || tag.length < 3 || stopWords.has(tag) || result.includes(tag)) return;
     result.push(tag);
   };
-
+  const titleWords = (title.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
+    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
+  // Build tags from the actual headline first; untrusted model-supplied tags
+  // previously occupied every slot and could contain truncated first letters.
+  for (let i = 0; i < titleWords.length - 1; i++) add(titleWords[i] + ' ' + titleWords[i + 1]);
+  for (const word of titleWords) add(word);
   if (Array.isArray(value)) value.forEach(add);
-
-  const plain = [title, excerpt, content]
-    .join(' ')
+  const plain = [excerpt, content].join(' ')
     .replace(/<[^>]*>/g, ' ')
     .replace(/&nbsp;|&#160;/gi, ' ')
     .replace(/&amp;/gi, ' and ')
     .toLowerCase();
   const words = (plain.match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
     .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
-  const titleWords = (title.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [])
-    .filter(word => !stopWords.has(word) && !/^\d+$/.test(word));
-
-  // Prefer meaningful two-word phrases from the headline before single keywords.
-  for (let i = 0; i < titleWords.length - 1; i++) add(titleWords[i] + ' ' + titleWords[i + 1]);
-  for (const word of titleWords) add(word);
-  for (const word of words) {
-    if (result.length >= 6) break;
-    add(word);
-  }
+  for (const word of words) add(word);
   add(category);
-  if (result.length < 3) {
-    add('Nigeria news');
-    add('NaijaToday');
-  }
+  if (result.length < 3) { add('Nigeria news'); add('NaijaToday'); }
   return result.slice(0, 6);
 }
 
