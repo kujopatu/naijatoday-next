@@ -508,9 +508,11 @@ export async function POST(request: NextRequest) {
       const excerpt = String(body.excerpt || item.generated_excerpt || '').trim().slice(0, 500);
       const articleContent = safeHtml(String(body.content || item.generated_content));
       const format = body.format === 'article' ? 'article' : 'news';
-      const articleWords = articleContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+      // A Sources heading and its bibliography do not count toward editorial length or section requirements.
+      const editorialContent = articleContent.replace(/<h2>\s*Sources\s*<\/h2>[\s\S]*$/i, '');
+      const articleWords = editorialContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
       if (format === 'article' && articleWords < 1600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full Articles must contain at least 1,600 substantive words. Expand the draft with verified reporting before saving it, or select News brief.' }, { status: 400 });
-      const articleH2Count = (articleContent.match(/<h2\b/gi) || []).length;
+      const articleH2Count = (editorialContent.match(/<h2\b/gi) || []).length;
       if (format === 'article' && articleH2Count < 3) return NextResponse.json({ error: 'This article has only ' + articleH2Count + ' H2 sections. Add at least 3 useful, distinct sections before saving it as a full article.' }, { status: 400 });
       const category = normalizeCategory(String(body.category || item.generated_category || 'National'));
       if (!title || !excerpt || !articleContent) return NextResponse.json({ error: 'Headline, summary and article body are required.' }, { status: 400 });
