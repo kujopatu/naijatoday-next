@@ -332,7 +332,7 @@ async function callGemini(
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
   const summary = String(item.source_summary || '').trim().slice(0, 1800);
-  const empty = { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 };
+  const empty = { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0, diagnostics: 'No headline was available for grounded research.' };
   if (!headline) return empty;
 
   const isCryptoAsAService = /\bcrypto(?:currency)?[\s-]+as[\s-]+a[\s-]+service\b|\bcaas\b/i.test(headline + ' ' + summary);
