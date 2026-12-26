@@ -74,10 +74,18 @@ function wordCount(html: string) {
 }
 
 function safeHtml(input: string) {
-  return input
+  const linked = input.replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_match, attributes, label) => {
+    const href = String(attributes).match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1] || '';
+    try {
+      const url = new URL(href);
+      if (url.protocol !== 'https:' || url.username || url.password) return label;
+      const safeHref = url.toString().replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      return '<a href="' + safeHref + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    } catch { return label; }
+  });
+  return linked
     .replace(/<(script|style|iframe|object|embed|form|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
-    .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b)[^>]*>/gi, '')
+    .replace(/<(?!\/?(?:p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote|a)\b)[^>]*>/gi, '')
     .replace(/<(p|h2|h3|h4|ul|ol|li|strong|b|em|i|blockquote)\b[^>]*>/gi, '<$1>');
 }
 
@@ -354,6 +362,18 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   } catch (error) { console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error)); return { material: '', sources: [] as Array<{ title: string; url: string }> }; }
 }
 
+function escapeSourceText(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function appendSourceReferences(content: string, sources: Array<{ title: string; url: string }>) {
+  const seen = new Set<string>();
+  const items = sources.filter(source => {
+    if (!source.url || !isApprovedSourceUrl(source.url) || seen.has(source.url)) return false;
+    seen.add(source.url); return true;
+  }).slice(0, 8).map(source => '<li><a href="' + escapeSourceText(new URL(source.url).toString()) + '" target="_blank" rel="noopener noreferrer">' + escapeSourceText(source.title || 'Read source') + '</a></li>');
+  return items.length ? content + '\\n<h2>Sources</h2>\\n<ul>' + items.join('') + '</ul>' : content;
+}
+
 async function generateArticle(item: Record<string, unknown>, db: any) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('Gemini is not configured. Add GEMINI_API_KEY to Netlify environment variables.');
@@ -506,6 +526,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   if (h2Count < 3) {
     throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections; retry generation.');
   }
+  const sourceReferences = [
+    { title: String(item.source_name || 'Original report') + ': ' + String(item.source_title || 'Original report'), url: String(item.source_url || '') },
+    ...relatedSources.map(source => ({ title: source.publisher + ': ' + source.title, url: source.url })),
+    ...groundedResearch.sources,
+  ];
+  content = appendSourceReferences(content, sourceReferences);
   return {
     generated_title: String(parsed.title).slice(0, 240),
     generated_excerpt: String(parsed.excerpt).slice(0, 500),
