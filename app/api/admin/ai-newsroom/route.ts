@@ -187,7 +187,7 @@ function appendSourceReferences(content: string, sources: Array<{ title: string;
     seen.add(source.url); return true;
   }).slice(0, 6).map(source => '<li><a href="' + escapeSourceText(new URL(source.url).toString()) + '" target="_blank" rel="noopener noreferrer">' + escapeSourceText(source.title || 'Read source') + '</a></li>');
   if (!items.length) return content;
-  const articleBody = content.replace(/<h2>\\s*(?:Sources|References|Further Reading)\\s*<\\/h2>[\\s\\S]*$/i, '');
+  const articleBody = content.replace(/<h2>\s*(?:Sources|References|Further Reading)\s*<\/h2>[\s\S]*$/i, '');
   return articleBody + '\n<h2>Sources</h2>\n<ul>' + items.join('') + '</ul>';
 }
 async function callGeminiWithFallback(key: string, model: string, requestBody: unknown) {
