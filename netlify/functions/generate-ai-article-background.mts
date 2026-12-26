@@ -331,7 +331,7 @@ async function callGemini(
 
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
-  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 };
+  if (!headline) return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 };
   const prompt = [
     'Research this story using Google Search grounding for a Nigerian newsroom.',
     'Find directly relevant primary documents, regulator announcements, official statistics, legislation, technical papers and reputable independent reporting.',
@@ -353,7 +353,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 3000 } }),
       signal: AbortSignal.timeout(45000),
     });
-    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 }; }
+    if (!response.ok) { console.warn('Grounded research unavailable:', response.status); return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 }; }
     const payload: any = await response.json();
     const candidate = payload?.candidates?.[0];
     const responseText = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join(' ').trim() || '';
@@ -381,10 +381,11 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
       sufficientForFullArticle: typeof assessment?.sufficient_for_full_article === 'boolean' ? assessment.sufficient_for_full_article : null,
       missingEvidence: Array.isArray(assessment?.missing_evidence) ? assessment.missing_evidence.map((x: unknown) => String(x).slice(0, 180)).slice(0, 6) : [],
       retrievedCount: retrievedSources.length,
+      foundCount: sources.length,
     };
   } catch (error) {
     console.warn('Grounded research failed safely:', error instanceof Error ? error.message : String(error));
-    return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0 };
+    return { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0 };
   }
 }
 function escapeSourceText(value: string) {
@@ -408,14 +409,11 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const fetchedSourceMaterial = await fetchSourceMaterial(item.source_url);
   const relatedSources = await fetchRelatedSourceMaterial(item, db);
   const groundedResearch = await fetchGroundedResearchMaterial(item, key, model);
-  if (groundedResearch.sufficientForFullArticle === false) {
-    const missing = groundedResearch.missingEvidence.length
-      ? ' Missing evidence: ' + groundedResearch.missingEvidence.join('; ')
-      : ' Obtain more primary-source documents or independent corroborating reports.';
-    const diagnostics = ` Research retrieval: ${groundedResearch.retrievedCount} of the approved grounded search results yielded readable source text.`;
-    throw new Error('Research check: the available verified reporting is not sufficient for a responsible 1,600-word article.' + diagnostics + missing);
-  }
+  const researchAssessmentNote = groundedResearch.sufficientForFullArticle === false
+    ? 'Initial Google-grounded assessment flagged evidence gaps. Treat this as an editorial warning, not a final decision, because the full publisher and related-source extracts are assembled below. Missing evidence identified: ' + (groundedResearch.missingEvidence.join('; ') || 'not specified') + '. Search results found: ' + groundedResearch.foundCount + '; readable approved source texts retrieved: ' + groundedResearch.retrievedCount + '. Reassess sufficiency using all supplied extracts; if the combined evidence still cannot support 1,600 substantive words, return an editor_note and do not draft.'
+    : '';
   const verifiedSourceMaterial = [
+    researchAssessmentNote,
     String(item.source_summary || '').slice(0, 3500),
     fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
     ...relatedSources.map((source, index) => 'Additional corroborating report ' + (index + 1) + ' (' + source.publisher + ', ' + source.url + ', headline: ' + source.title + '): ' + source.material),
@@ -464,6 +462,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const text = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
   if (!text) throw new Error('Gemini returned an empty response. Check the API key, model access and quota.');
   let parsed: any = parseGeminiJson(text, 'article');
+  if (parsed.editor_note && !parsed.content_html) throw new Error('Research check: the combined verified material is still insufficient for a responsible 1,600-word article. ' + String(parsed.editor_note).slice(0, 650));
   if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response was missing required article fields.');
   let content = safeHtml(String(parsed.content_html));
   let words = wordCount(content);
