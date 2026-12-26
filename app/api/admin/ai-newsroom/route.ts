@@ -13,6 +13,11 @@ const ALLOWED_SOURCE_DOMAINS = [
   'guardian.ng', 'vanguardngr.com', 'thenationonlineng.net',
   'thisdaylive.com', 'dailytrust.com', 'thecable.ng',
   'businessday.ng', 'arise.tv', 'bbc.com', 'reuters.com',
+  'cbn.gov.ng', 'sec.gov.ng', 'nigerianstat.gov.ng', 'nigerialii.org',
+  'statehouse.gov.ng', 'finance.gov.ng', 'firs.gov.ng', 'ncc.gov.ng',
+  'nuprc.gov.ng', 'nerc.gov.ng', 'nigerianports.gov.ng', 'nihsa.gov.ng',
+  'who.int', 'worldbank.org', 'imf.org', 'afdb.org', 'unctad.org',
+  'un.org', 'oecd.org', 'bis.org', 'iosco.org',
 ];
 
 function serviceClient() {
