@@ -371,7 +371,7 @@ function appendSourceReferences(content: string, sources: Array<{ title: string;
     if (!source.url || !isApprovedSourceUrl(source.url) || seen.has(source.url)) return false;
     seen.add(source.url); return true;
   }).slice(0, 8).map(source => '<li><a href="' + escapeSourceText(new URL(source.url).toString()) + '" target="_blank" rel="noopener noreferrer">' + escapeSourceText(source.title || 'Read source') + '</a></li>');
-  return items.length ? content + '\\n<h2>Sources</h2>\\n<ul>' + items.join('') + '</ul>' : content;
+  return items.length ? content + '\n<h2>Sources</h2>\n<ul>' + items.join('') + '</ul>' : content;
 }
 
 async function generateArticle(item: Record<string, unknown>, db: any) {
