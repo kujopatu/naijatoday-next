@@ -217,7 +217,7 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
     'If the available source material cannot support an informative long-form article, return an editor note requesting more reporting instead of manufacturing length.',
     'Write complete, concise SEO fields; never cut a word in the middle.',
     'Return ONLY valid JSON with these keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-    'content_html must use only simple paragraphs and headings (p, h2, h3, strong, em, ul, li). ' + (isLongForm ? 'Write a substantial, in-depth article targeting 1,200-1,600 words; write up to 1,800 words when the verified material supports it. The minimum is 600 words, not a target. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad. If the source cannot support a responsible 600-word article, return an editor note rather than inventing detail; the editor must obtain more reporting before publication.' : 'Write a concise 350-600 word news report, prioritising verified facts and a clear news structure. If source details are limited, keep it shorter rather than filling gaps.') + ' Do not add an invented dateline.',
+    'content_html must use only simple paragraphs and headings (p, h2, h3, strong, em, ul, li). ' + (isLongForm ? 'Write a substantial, in-depth article targeting 1,600-1,900 words. Full Articles must contain at least 1,600 substantive words. Never pad or repeat; if the verified material cannot support this responsibly, request more reporting instead of inventing detail. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad. If the source cannot support a responsible 600-word article, return an editor note rather than inventing detail; the editor must obtain more reporting before publication.' : 'Write a concise 350-600 word news report, prioritising verified facts and a clear news structure. If source details are limited, keep it shorter rather than filling gaps.') + ' Do not add an invented dateline.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -266,12 +266,12 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
   // Allow at most one short expansion pass so long-form generation does not
   // spend excessive time making repeated full-article requests.
   if (format === 'article') {
-    for (let expansion = 0; generatedWords < 600 && expansion < 1; expansion++) {
+    for (let expansion = 0; generatedWords < 1600 && expansion < 1; expansion++) {
       const expansionPrompt = [
         'The previous draft is too short. Return a complete, expanded replacement article in the same JSON schema: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-        'The replacement content_html should target 1,200-1,600 words, and may be longer when supported by verified material. The only minimum is 600 words.',
+        'The replacement content_html should target 1,600-1,900 substantive words. The minimum is 1,600 words.',
         'Expand with substantive explanation, relevant Nigerian context, clearly separated background, implications, and balanced analysis. Develop substantial, original reporting context and useful explanation; do not pad, repeat points, or invent facts.',
-        'Do not invent events, quotes, names, figures, dates, official positions, or claims. Use only the source information, the previous draft, and clearly established general background. Attribute source claims. If the source cannot support further responsible detail, stop rather than fabricate material. Any final article of 600 words or more is acceptable.',
+        'Do not invent events, quotes, names, figures, dates, official positions, or claims. Use only the source information, the previous draft, and clearly established general background. Attribute source claims. If the source cannot support further responsible detail, stop rather than fabricate material. Any final article below 1,600 substantive words must be rejected and returned for additional verified reporting.',
         'Source headline: ' + String(item.source_title || ''),
         'Source publisher: ' + String(item.source_name || ''),
         'Source URL: ' + String(item.source_url || ''),
@@ -288,7 +288,7 @@ async function geminiDraft(item: Record<string, unknown>, format: 'news' | 'arti
       cleanedContent = safeHtml(String(parsed.content_html));
       generatedWords = countWords(cleanedContent);
     }
-    if (generatedWords < 600) throw new Error('The AI returned ' + generatedWords + ' words after one expansion attempt. Add verified source material before retrying.');
+    if (generatedWords < 1600) throw new Error('The AI returned ' + generatedWords + ' words after expansion. Full Articles require at least 1,600 substantive words. Add verified source material before retrying.');
     const h2Count = (cleanedContent.match(/<h2\b/gi) || []).length;
     if (h2Count < 3) throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections.');
   }
@@ -489,7 +489,7 @@ export async function POST(request: NextRequest) {
       const articleContent = safeHtml(String(body.content || item.generated_content));
       const format = body.format === 'article' ? 'article' : 'news';
       const articleWords = articleContent.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-      if (format === 'article' && articleWords < 600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full articles must contain at least 600 substantive words. Expand the draft before saving, or select News brief.' }, { status: 400 });
+      if (format === 'article' && articleWords < 1600) return NextResponse.json({ error: 'This article has ' + articleWords + ' words. Full Articles must contain at least 1,600 substantive words. Expand the draft with verified reporting before saving it, or select News brief.' }, { status: 400 });
       const articleH2Count = (articleContent.match(/<h2\b/gi) || []).length;
       if (format === 'article' && articleH2Count < 3) return NextResponse.json({ error: 'This article has only ' + articleH2Count + ' H2 sections. Add at least 3 useful, distinct sections before saving it as a full article.' }, { status: 400 });
       const category = normalizeCategory(String(body.category || item.generated_category || 'National'));
