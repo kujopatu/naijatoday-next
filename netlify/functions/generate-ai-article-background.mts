@@ -428,9 +428,20 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
     }
   };
 
-  const passResults = await Promise.all(passes.map(runPass));
+  // Split broad crypto research into focused requests so Google Search grounding
+  // does not have to satisfy several unrelated searches in one prompt. Keep the
+  // requests parallel and bounded to avoid serial timeout accumulation.
+  const focusedPasses = isCryptoAsAService
+    ? passes.flatMap(pass => {
+        const groupSize = pass.name === 'Nigerian law and regulatory framework' ? 2 : 2;
+        const groups: string[][] = [];
+        for (let i = 0; i < pass.focus.length; i += groupSize) groups.push(pass.focus.slice(i, i + groupSize));
+        return groups.map((focus, index) => ({ name: pass.name + ' — focused search ' + (index + 1), focus }));
+      })
+    : passes;
+  const passResults = await Promise.all(focusedPasses.map(runPass));
   const allSources = passResults.flatMap(result => result.sources);
-  const uniqueSources = [...new Map(allSources.map(source => [source.url, source])).values()].slice(0, 18);
+  const uniqueSources = [...new Map(allSources.map(source => [source.url, source])).values()].slice(0, 24);
   const retrieved = await Promise.all(uniqueSources.map(async source => ({
     source,
     body: await fetchSourceMaterial(source.url),
@@ -440,7 +451,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   const retrievedSources: Array<{ title: string; url: string }> = [];
   for (const result of retrieved) {
     if (result.body.length >= 250) {
-      extracts.push('Retrieved source (' + result.source.title + ', ' + result.source.url + '): ' + result.body.slice(0, 2600));
+      extracts.push('Retrieved source (' + result.source.title + ', ' + result.source.url + '): ' + result.body.slice(0, 3200));
       retrievedSources.push(result.source);
     }
   }
@@ -455,7 +466,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   const assessments = passResults.map(result => result.assessment?.sufficient_for_full_article).filter((value): value is boolean => typeof value === 'boolean');
 
   return {
-    material: [...briefs, ...extracts].join('\n\n').slice(0, 32000),
+    material: [...briefs, 'Research retrieval diagnostics: ' + uniqueSources.length + ' approved source URLs discovered; ' + retrievedSources.length + ' source pages yielded readable text.', ...extracts].join('\n\n').slice(0, 48000),
     sources: retrievedSources,
     sufficientForFullArticle: assessments.length ? assessments.every(value => value) : null,
     missingEvidence,
@@ -537,7 +548,10 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const text = candidate?.content?.parts?.map((p: { text?: string }) => p.text || '').join('');
   if (!text) throw new Error('Gemini returned an empty response. Check the API key, model access and quota.');
   let parsed: any = parseGeminiJson(text, 'article');
-  if (parsed.editor_note && !parsed.content_html) throw new Error('Research check: the combined verified material is still insufficient for a responsible 1,600-word article. ' + String(parsed.editor_note).slice(0, 650));
+  if (parsed.editor_note && !parsed.content_html) {
+    const diagnostics = ' Research retrieval: ' + groundedResearch.foundCount + ' approved source URLs discovered; ' + groundedResearch.retrievedCount + ' readable source pages retrieved. Related reports retrieved: ' + relatedSources.length + '. Original publisher page text: ' + (fetchedSourceMaterial ? 'available' : 'not retrievable') + '.';
+    throw new Error('Research check: the combined verified material is still insufficient for a responsible 1,600-word article. ' + String(parsed.editor_note).slice(0, 520) + diagnostics);
+  }
   if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response was missing required article fields.');
   let content = safeHtml(String(parsed.content_html));
   let words = wordCount(content);
