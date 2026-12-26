@@ -218,7 +218,6 @@ async function fetchRelatedSourceMaterial(item: Record<string, unknown>, db: any
       if (!feedUrl || feedUrl === primaryUrl) continue;
       try {
         const parsed = new URL(feedUrl);
-        const approved = APPROVED_SOURCE_DOMAINS;
         if (!isApprovedSourceUrl(parsed)) continue;
         const response = await fetch(parsed.toString(), {
           headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NaijaTodayNewsroomBot/1.1; +https://naijatodayblog.com.ng)', 'Accept': 'application/rss+xml,application/atom+xml,application/xml,text/xml' },
