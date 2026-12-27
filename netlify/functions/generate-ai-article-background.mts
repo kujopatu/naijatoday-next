@@ -541,7 +541,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const relatedSources = await fetchRelatedSourceMaterial(item, db);
   const groundedResearch = await fetchGroundedResearchMaterial(item, key, model);
   const researchAssessmentNote = groundedResearch.sufficientForFullArticle === false
-    ? 'Initial Google-grounded assessment flagged evidence gaps. Treat this as an editorial warning, not a final decision, because the full publisher and related-source extracts are assembled below. Missing evidence identified: ' + (groundedResearch.missingEvidence.join('; ') || 'not specified') + '. Search results found: ' + groundedResearch.foundCount + '; readable approved source texts retrieved: ' + groundedResearch.retrievedCount + '. Reassess sufficiency using all supplied extracts; if the combined evidence still cannot support 1,600 substantive words, return an editor_note and do not draft.'
+    ? 'Initial Google-grounded assessment flagged evidence gaps. Treat this as an editorial warning, not a final decision, because the full publisher and related-source extracts are assembled below. Missing evidence identified: ' + (groundedResearch.missingEvidence.join('; ') || 'not specified') + '. Search results found: ' + groundedResearch.foundCount + '; readable approved source texts retrieved: ' + groundedResearch.retrievedCount + '. Reassess sufficiency using all supplied extracts; if the combined evidence still cannot support 800 substantive words, return an editor_note and do not draft.'
     : '';
   const verifiedSourceMaterial = [
     researchAssessmentNote,
@@ -559,7 +559,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Use only the information actually supplied. Do not manufacture additional polling data, financial figures, legal provisions, biographies, quotes, dates, or expert opinions to meet a word target. If the available material cannot support an informative long-form article, return an editor note and request more reporting.',
     'Write a concise, factual headline and SEO description that end on complete words and do not overpromise beyond the source material.',
     'Return ONLY valid JSON. For a publishable draft use these keys: title, excerpt, content_html, category, seo_title, seo_description, tags. If the combined evidence is insufficient, return ONLY { editor_note: "..." } with a concise explanation of the missing reporting; do not invent an article.',
-    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantial, in-depth article targeting 1,600-1,900 words. A Full Article must contain at least 1,600 substantive words. Never pad, repeat or invent facts to reach the minimum; if verified reporting cannot support a responsible article of this length, return an editor note requesting more reporting. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 1,600-word article, return a concise editor note instead of manufacturing length; the editor must obtain more reporting before publication.',
+    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantial, in-depth article targeting 800-1,200 words. A Full Article must contain at least 800 substantive words. Never pad, repeat or invent facts to reach the minimum; if verified reporting cannot support a responsible article of this length, return an editor note requesting more reporting. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 800-word article, return a concise editor note instead of manufacturing length; the editor must obtain more reporting before publication.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -595,7 +595,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   let parsed: any = parseGeminiJson(text, 'article');
   if (parsed.editor_note && !parsed.content_html) {
     const diagnostics = ' Research retrieval: ' + groundedResearch.foundCount + ' approved source URLs discovered; ' + groundedResearch.retrievedCount + ' readable source pages retrieved. Related reports retrieved: ' + relatedSources.length + '. Original publisher page text: ' + (fetchedSourceMaterial ? 'available' : 'not retrievable') + '. Pass diagnostics: ' + String(groundedResearch.diagnostics || 'not available').slice(0, 1400);
-    throw new Error('Research check: the combined verified material is still insufficient for a responsible 1,600-word article. ' + String(parsed.editor_note).slice(0, 520) + diagnostics);
+    throw new Error('Research check: the combined verified material is still insufficient for a responsible 800-word article. ' + String(parsed.editor_note).slice(0, 520) + diagnostics);
   }
   if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response was missing required article fields.');
   let content = safeHtml(String(parsed.content_html));
@@ -603,12 +603,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
 
   // A short first draft gets one substantive expansion pass. This prevents a near-miss
   // (for example, 528 words) from being rejected without a chance to complete it.
-  if (words < 1600) {
+  if (words < 800) {
     const expansionPrompt = [
       'Expand the previous draft into a complete, publication-ready full article. Return ONLY valid JSON with keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-      'The replacement content_html should target 1,600-1,900 substantive words. The hard minimum is 1,600 words. Never pad or repeat.',
+      'The replacement content_html should target 800-1,200 substantive words. The hard minimum is 800 words. Never pad or repeat.',
       'Use only the supplied verified source material, the previous draft, and clearly established general background. Do not invent quotes, statistics, names, dates, events, official positions, or claims. Attribute claims to the source publisher.',
-      'Add useful context, distinct H2 sections, implications and balanced explanation only where supported. If the verified material cannot support 1,600 responsible words, preserve the facts and return a concise editor note rather than fabricating detail.',
+      'Add useful context, distinct H2 sections, implications and balanced explanation only where supported. If the verified material cannot support 800 responsible words, preserve the facts and return a concise editor note rather than fabricating detail.',
       'Source headline: ' + String(item.source_title || ''),
       'Source publisher: ' + String(item.source_name || ''),
       'Source URL: ' + String(item.source_url || ''),
@@ -642,9 +642,9 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
 
   // If the first expansion is still short, make one final focused continuation request.
   // Only append genuinely new, source-supported material; never lower the quality threshold.
-  if (words < 1600) {
+  if (words < 800) {
     const continuationPrompt = [
-      'The current article is still below the 1,600-word minimum. Add only NEW, non-repetitive, source-supported material that can responsibly complete it.',
+      'The current article is still below the 800-word minimum. Add only NEW, non-repetitive, source-supported material that can responsibly complete it.',
       'Return ONLY valid JSON with keys: additional_html, insufficient_material, editor_note.',
       'If the supplied evidence supports further reporting, provide 350-600 words of genuinely useful new paragraphs and, where appropriate, new H2/H3 sections. Do not rewrite or repeat the existing article.',
       'Use only the verified source material and facts already present in the draft. Do not invent quotes, numbers, names, dates, locations, official statements, causes, motives, or details of events. Do not speculate.',
@@ -687,8 +687,8 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   }
 
   const h2Count = (content.match(/<h2\b/gi) || []).length;
-  if (words < 1600) {
-    throw new Error('The AI returned only ' + words + ' words after its expansion attempts; Full Articles require at least 1,600 substantive words. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
+  if (words < 800) {
+    throw new Error('The AI returned only ' + words + ' words after its expansion attempts; Full Articles require at least 800 substantive words. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
   }
   if (h2Count < 3) {
     throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections; retry generation.');
