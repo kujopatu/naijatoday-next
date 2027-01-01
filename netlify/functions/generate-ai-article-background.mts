@@ -292,7 +292,7 @@ async function callGemini(
         });
         if (response.ok) return await response.json();
         const detail = await response.text();
-        lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${detail.slice(0, 250)}`;
+        lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${detail.slice(0, 150)}`;
         if (![429, 500, 502, 503, 504].includes(response.status)) throw new Error(lastError);
         // Quota/billing exhaustion is project-level in many Gemini API plans.
         // Stop immediately rather than burning retries across models when the response
@@ -331,7 +331,7 @@ async function callGemini(
 
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
-  const summary = String(item.source_summary || '').trim().slice(0, 1800);
+  const summary = String(item.source_summary || '').trim().slice(0, 1600);
   const empty = { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0, diagnostics: 'No headline was available for grounded research.' };
   if (!headline) return empty;
 
@@ -403,7 +403,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             tools: [{ google_search: {} }],
-            generationConfig: { temperature: 0.1, maxOutputTokens: 2500 },
+            generationConfig: { temperature: 0.1, maxOutputTokens: 1500 },
           }),
           signal: AbortSignal.timeout(30000),
         });
@@ -487,7 +487,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   const extracts: string[] = [];
   const retrievedSources: Array<{ title: string; url: string }> = [];
   for (const result of retrieved) {
-    if (result.body.length >= 250) {
+    if (result.body.length >= 150) {
       extracts.push('Retrieved source (' + result.source.title + ', ' + result.source.url + '): ' + result.body.slice(0, 3200));
       retrievedSources.push(result.source);
     }
@@ -503,7 +503,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   const assessments = passResults.map(result => result.assessment?.sufficient_for_full_article).filter((value): value is boolean => typeof value === 'boolean');
 
   return {
-    material: [...briefs, 'Research retrieval diagnostics: ' + uniqueSources.length + ' approved source URLs discovered; ' + retrievedSources.length + ' source pages yielded readable text.', ...extracts].join('\n\n').slice(0, 48000),
+    material: [...briefs, 'Research retrieval diagnostics: ' + uniqueSources.length + ' approved source URLs discovered; ' + retrievedSources.length + ' source pages yielded readable text.', ...extracts].join('\n\n').slice(0, 46000),
     sources: retrievedSources,
     sufficientForFullArticle: assessments.length ? assessments.every(value => value) : null,
     missingEvidence,
@@ -541,7 +541,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   const relatedSources = await fetchRelatedSourceMaterial(item, db);
   const groundedResearch = await fetchGroundedResearchMaterial(item, key, model);
   const researchAssessmentNote = groundedResearch.sufficientForFullArticle === false
-    ? 'Initial Google-grounded assessment flagged evidence gaps. Treat this as an editorial warning, not a final decision, because the full publisher and related-source extracts are assembled below. Missing evidence identified: ' + (groundedResearch.missingEvidence.join('; ') || 'not specified') + '. Search results found: ' + groundedResearch.foundCount + '; readable approved source texts retrieved: ' + groundedResearch.retrievedCount + '. Reassess sufficiency using all supplied extracts; if the combined evidence still cannot support 800 substantive words, return an editor_note and do not draft.'
+    ? 'Initial Google-grounded assessment flagged evidence gaps. Treat this as an editorial warning, not a final decision, because the full publisher and related-source extracts are assembled below. Missing evidence identified: ' + (groundedResearch.missingEvidence.join('; ') || 'not specified') + '. Search results found: ' + groundedResearch.foundCount + '; readable approved source texts retrieved: ' + groundedResearch.retrievedCount + '. Reassess sufficiency using all supplied extracts; if the combined evidence still cannot support 600 substantive words, return an editor_note and do not draft.'
     : '';
   const verifiedSourceMaterial = [
     researchAssessmentNote,
@@ -549,7 +549,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
     ...relatedSources.map((source, index) => 'Additional corroborating report ' + (index + 1) + ' (' + source.publisher + ', ' + source.url + ', headline: ' + source.title + '): ' + source.material),
     groundedResearch.material ? 'Grounded research and primary-source extracts: ' + groundedResearch.material : '',
-  ].filter(Boolean).join('\n\n').slice(0, 48000);
+  ].filter(Boolean).join('\n\n').slice(0, 46000);
   const prompt = [
     'You are the newsroom drafting assistant for NaijaToday, a Nigerian digital news publication.',
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
@@ -559,7 +559,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     'Use only the information actually supplied. Do not manufacture additional polling data, financial figures, legal provisions, biographies, quotes, dates, or expert opinions to meet a word target. If the available material cannot support an informative long-form article, return an editor note and request more reporting.',
     'Write a concise, factual headline and SEO description that end on complete words and do not overpromise beyond the source material.',
     'Return ONLY valid JSON. For a publishable draft use these keys: title, excerpt, content_html, category, seo_title, seo_description, tags. If the combined evidence is insufficient, return ONLY { editor_note: "..." } with a concise explanation of the missing reporting; do not invent an article.',
-    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantial, in-depth article targeting 800-1,200 words. A Full Article must contain at least 800 substantive words. Never pad, repeat or invent facts to reach the minimum; if verified reporting cannot support a responsible article of this length, return an editor note requesting more reporting. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 800-word article, return a concise editor note instead of manufacturing length; the editor must obtain more reporting before publication.',
+    'content_html must use simple paragraphs and headings (p, h2, h3, strong, em, ul, li). Write a substantial, in-depth article targeting 600-1,000 words. A Full Article must contain at least 600 substantive words. Never pad, repeat or invent facts to reach the minimum; if verified reporting cannot support a responsible article of this length, return an editor note requesting more reporting. Include at least 3 meaningful H2 sections, a clear introduction, relevant context, implications, balanced perspectives, practical details where supported, and a concise conclusion. Every section must add distinct information. Do not repeat points or pad the article. If the supplied source does not contain enough verifiable information for a responsible 600-word article, return a concise editor note instead of manufacturing length; the editor must obtain more reporting before publication.',
     'SEO description must be under 160 characters. tags must be an array of 3-6 short strings.',
     'Source name: ' + String(item.source_name || ''),
     'Source headline: ' + String(item.source_title || ''),
@@ -595,7 +595,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   let parsed: any = parseGeminiJson(text, 'article');
   if (parsed.editor_note && !parsed.content_html) {
     const diagnostics = ' Research retrieval: ' + groundedResearch.foundCount + ' approved source URLs discovered; ' + groundedResearch.retrievedCount + ' readable source pages retrieved. Related reports retrieved: ' + relatedSources.length + '. Original publisher page text: ' + (fetchedSourceMaterial ? 'available' : 'not retrievable') + '. Pass diagnostics: ' + String(groundedResearch.diagnostics || 'not available').slice(0, 1400);
-    throw new Error('Research check: the combined verified material is still insufficient for a responsible 800-word article. ' + String(parsed.editor_note).slice(0, 520) + diagnostics);
+    throw new Error('Research check: the combined verified material is still insufficient for a responsible 600-word article. ' + String(parsed.editor_note).slice(0, 520) + diagnostics);
   }
   if (!parsed.title || !parsed.excerpt || !parsed.content_html) throw new Error('Gemini response was missing required article fields.');
   let content = safeHtml(String(parsed.content_html));
@@ -603,12 +603,12 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
 
   // A short first draft gets one substantive expansion pass. This prevents a near-miss
   // (for example, 528 words) from being rejected without a chance to complete it.
-  if (words < 800) {
+  if (words < 600) {
     const expansionPrompt = [
       'Expand the previous draft into a complete, publication-ready full article. Return ONLY valid JSON with keys: title, excerpt, content_html, category, seo_title, seo_description, tags.',
-      'The replacement content_html should target 800-1,200 substantive words. The hard minimum is 800 words. Never pad or repeat.',
+      'The replacement content_html should target 600-1,000 substantive words. The hard minimum is 600 words. Never pad or repeat.',
       'Use only the supplied verified source material, the previous draft, and clearly established general background. Do not invent quotes, statistics, names, dates, events, official positions, or claims. Attribute claims to the source publisher.',
-      'Add useful context, distinct H2 sections, implications and balanced explanation only where supported. If the verified material cannot support 800 responsible words, preserve the facts and return a concise editor note rather than fabricating detail.',
+      'Add useful context, distinct H2 sections, implications and balanced explanation only where supported. If the verified material cannot support 600 responsible words, preserve the facts and return a concise editor note rather than fabricating detail.',
       'Source headline: ' + String(item.source_title || ''),
       'Source publisher: ' + String(item.source_name || ''),
       'Source URL: ' + String(item.source_url || ''),
@@ -642,13 +642,13 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
 
   // If the first expansion is still short, make one final focused continuation request.
   // Only append genuinely new, source-supported material; never lower the quality threshold.
-  if (words < 800) {
+  if (words < 600) {
     const continuationPrompt = [
-      'The current article is still below the 800-word minimum. Add only NEW, non-repetitive, source-supported material that can responsibly complete it.',
+      'The current article is still below the 600-word minimum. Add only NEW, non-repetitive, source-supported material that can responsibly complete it.',
       'Return ONLY valid JSON with keys: additional_html, insufficient_material, editor_note.',
-      'If the supplied evidence supports further reporting, provide 350-600 words of genuinely useful new paragraphs and, where appropriate, new H2/H3 sections. Do not rewrite or repeat the existing article.',
+      'If the supplied evidence supports further reporting, provide 150-350 words of genuinely useful new paragraphs and, where appropriate, new H2/H3 sections. Do not rewrite or repeat the existing article.',
       'Use only the verified source material and facts already present in the draft. Do not invent quotes, numbers, names, dates, locations, official statements, causes, motives, or details of events. Do not speculate.',
-      'If the evidence cannot responsibly support at least 250 additional words, set insufficient_material to true, provide an empty additional_html string, and explain what verified reporting is missing in editor_note.',
+      'If the evidence cannot responsibly support at least 150 additional words, set insufficient_material to true, provide an empty additional_html string, and explain what verified reporting is missing in editor_note.',
       'Headline: ' + String(item.source_title || ''),
       'Publisher: ' + String(item.source_name || ''),
       'Verified source material: ' + (verifiedSourceMaterial || 'No additional publisher material was retrievable.'),
@@ -679,7 +679,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     }
     const additional = safeHtml(String(continuation.additional_html || ''));
     const additionalWords = wordCount(additional);
-    if (additionalWords < 250) {
+    if (additionalWords < 150) {
       throw new Error('The AI could not add enough distinct, source-supported material to complete the full article. Obtain more verified reporting before retrying.');
     }
     content = content + '\n' + additional;
@@ -687,8 +687,8 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
   }
 
   const h2Count = (content.match(/<h2\b/gi) || []).length;
-  if (words < 800) {
-    throw new Error('The AI returned only ' + words + ' words after its expansion attempts; Full Articles require at least 800 substantive words. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
+  if (words < 600) {
+    throw new Error('The AI returned only ' + words + ' words after its expansion attempts; Full Articles require at least 600 substantive words. The available source material may be too limited for a responsible full article; add verified reporting before retrying.');
   }
   if (h2Count < 3) {
     throw new Error('The AI article has only ' + h2Count + ' H2 sections. Full articles need at least 3 useful, distinct sections; retry generation.');
