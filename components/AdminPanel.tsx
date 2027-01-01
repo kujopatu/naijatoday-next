@@ -73,7 +73,7 @@ const emptyForm: ArticleForm = {
 
 const ADMIN_MENU_GROUPS: { label: string; items: [string, string][] }[] = [
   { label: 'Dashboard', items: [['command-centre', '⚡ Command Centre'], ['overview', '📊 Site Analytics']] },
-  { label: 'Articles & Publishing', items: [['editorial-workflow', '🗂️ Editorial Workflow'], ['assignments', '📝 Assignments & Approval'], ['new', '✍️ Write New Article'], ['manage', '📋 Manage Articles'], ['story-tips', '📨 Reader News Tips'], ['breaking', '🔴 Breaking News'], ['ai-newsroom', '🤖 AI Newsroom Monitor'], ['publishing-monitor', '📣 Publishing Operations']] },
+  { label: 'Articles & Publishing', items: [['editorial-workflow', '🗂️ Editorial Workflow'], ['assignments', '📝 Assignments & Approval'], ['new', '✍️ Write New Article'], ['manage', '📋 Manage Articles'], ['editorial-insights', '📝 Editorial Insights'], ['story-tips', '📨 Reader News Tips'], ['breaking', '🔴 Breaking News'], ['ai-newsroom', '🤖 AI Newsroom Monitor'], ['publishing-monitor', '📣 Publishing Operations']] },
   { label: 'Community & Users', items: [['forum', '💬 Forum Manager'], ['reports', '🚩 Reports'], ['moderators', '🛡️ Moderators'], ['users', '👥 User Management'], ['team', '🧑‍💻 Editorial Team'], ['authors', '✍️ Author Profiles']] },
   { label: 'Content & Engagement', items: [['trends', '🔥 Trend Manager'], ['social', '🔗 Social Links'], ['polls', '🗳️ Poll Analytics'], ['products', '🛍️ Products / Resources']] },
   { label: 'Services & Updates', items: [['jobs', '💼 Jobs & Scholarships'], ['fuel', '⛽ Fuel Prices'], ['dataplans', '📱 Data Plans'], ['fixtures', '⚽ Fixtures & Scores']] },
@@ -83,7 +83,7 @@ const ADMIN_MENU_GROUPS: { label: string; items: [string, string][] }[] = [
 // Tabs with a real implementation below. Everything else in TABS renders
 // a plain "coming soon" placeholder — kept visible so the panel's shape
 // matches the original, but honest about what's actually built.
-const BUILT_TABS = new Set(['command-centre', 'overview', 'activity-centre', 'publishing-monitor', 'new', 'manage', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
+const BUILT_TABS = new Set(['command-centre', 'overview', 'activity-centre', 'publishing-monitor', 'new', 'manage', 'editorial-insights', 'story-tips', 'editorial-workflow', 'assignments', 'ai-newsroom', 'moderators', 'reports', 'breaking', 'jobs', 'forum', 'trends', 'dataplans', 'fuel', 'social', 'products', 'fixtures', 'polls', 'users', 'team', 'authors', 'tools', 'sitemap']);
 
 export default function AdminPanel() {
   const { userEmail, isAdmin, isEditor, isWriter, isModerator, canModerate } = useAuth();
@@ -380,7 +380,7 @@ export default function AdminPanel() {
   }, [activeSection, isAdmin, isWriter]);
 
   useEffect(() => {
-    if (activeSection !== 'manage' || !isAdmin) return;
+    if ((activeSection !== 'manage' && activeSection !== 'editorial-insights') || !isAdmin) return;
     if (shortArticleQueueLoadedAtRef.current && Date.now() - shortArticleQueueLoadedAtRef.current < 300_000) return;
     let active = true;
     setShortArticleQueueLoading(true);
@@ -1587,6 +1587,40 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {isAdmin && activeSection === 'editorial-insights' && (
+        <section>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+            <div>
+              <div style={{ fontSize: 19, fontWeight: 800, color: text, fontFamily: 'Georgia,serif' }}>📝 Editorial Insights</div>
+              <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>Short published stories for optional editorial review. Word count is an insight, not a publishing requirement.</div>
+            </div>
+            <button type="button" onClick={() => { shortArticleQueueLoadedAtRef.current = 0; setActiveSection('manage'); setTimeout(() => setActiveSection('editorial-insights'), 0); }} style={{ border: `1px solid ${border}`, borderRadius: 8, background: 'transparent', color: text, padding: '8px 12px', cursor: 'pointer', fontSize: 12 }}>↻ Refresh insights</button>
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '14px 0', padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: darkMode ? '#111925' : '#f7f9fc' }}>
+            <div style={{ fontSize: 25, fontWeight: 850, color: G.green }}>{shortArticleQueue.length}</div>
+            <div style={{ alignSelf: 'center', fontSize: 12, color: muted }}>published articles under 600 words</div>
+          </div>
+          {shortArticleQueueLoading ? (
+            <div style={{ padding: 24, textAlign: 'center', color: muted }}>Checking published articles…</div>
+          ) : shortArticleQueueError ? (
+            <div style={{ padding: 16, color: G.red, border: `1px solid ${border}`, borderRadius: 9 }}>{shortArticleQueueError}</div>
+          ) : shortArticleQueue.length === 0 ? (
+            <div style={{ padding: 24, textAlign: 'center', color: muted, border: `1px solid ${border}`, borderRadius: 9 }}>No short published articles are currently listed.</div>
+          ) : shortArticleQueue.map((item) => {
+            const matchingPost = posts.find((post) => post.id === item.id);
+            return (
+              <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 8, border: `1px solid ${border}`, borderRadius: 9, background: card, flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: text }}>{item.title}</div>
+                  <div style={{ fontSize: 11, color: muted, marginTop: 4 }}>{item.category || 'News'} · {item.word_count.toLocaleString()} words · Published {item.published_at ? new Date(item.published_at).toLocaleDateString('en-NG') : 'date unavailable'}</div>
+                </div>
+                <button type="button" disabled={!matchingPost} onClick={() => matchingPost && handleEdit(matchingPost)} style={{ border: `1px solid ${border}`, borderRadius: 7, background: G.green + '12', color: matchingPost ? G.green : muted, padding: '7px 12px', fontSize: 11, fontWeight: 750, cursor: matchingPost ? 'pointer' : 'not-allowed' }}>Review article</button>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
       {activeSection === 'manage' && (
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
@@ -1595,40 +1629,14 @@ export default function AdminPanel() {
               🔄 Refresh
             </button>
           </div>
-
           {isAdmin && (
-            <section aria-label="Short article editorial review queue" style={{ border: `1px solid ${border}`, borderRadius: 10, padding: 14, marginBottom: 16, background: darkMode ? '#111925' : '#f7f9fc' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: text }}>📝 Short-article review queue</div>
-                <span style={{ fontSize: 11, fontWeight: 700, color: shortArticleQueue.length ? G.gold : G.green }}>
-                  {shortArticleQueueLoading ? 'Checking…' : `${shortArticleQueue.length} articles under 600 words`}
-                </span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 13px', marginBottom: 14, border: `1px solid ${border}`, borderRadius: 9, background: darkMode ? '#111925' : '#f7f9fc' }}>
+              <div style={{ fontSize: 12, color: muted }}>
+                <strong style={{ color: text }}>Editorial insight:</strong> {shortArticleQueueLoading ? 'Checking short articles…' : `${shortArticleQueue.length} published articles under 600 words`}. Short length alone does not mean an article is defective.
+                {shortArticleQueueError && <span style={{ color: G.red }}> {shortArticleQueueError}</span>}
               </div>
-              <div style={{ fontSize: 11, color: muted, marginBottom: 10 }}>Review these articles for missing context or reporting. Expand only when additional verified information adds value; short stories are not automatically defective.</div>
-              {shortArticleQueueError ? (
-                <div style={{ fontSize: 12, color: G.red }}>{shortArticleQueueError}</div>
-              ) : shortArticleQueue.length === 0 && !shortArticleQueueLoading ? (
-                <div style={{ fontSize: 12, color: muted }}>No short published articles are currently in the review queue.</div>
-              ) : shortArticleQueue.slice(0, 12).map((item) => {
-                const matchingPost = posts.find((post) => post.id === item.id);
-                return (
-                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${border}` }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 650, color: text }}>{item.title}</div>
-                      <div style={{ fontSize: 10, color: muted }}>{item.category || 'News'} · {item.word_count.toLocaleString()} words</div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!matchingPost}
-                      onClick={() => matchingPost && handleEdit(matchingPost)}
-                      style={{ flexShrink: 0, border: `1px solid ${border}`, borderRadius: 7, background: 'transparent', color: matchingPost ? G.green : muted, padding: '6px 10px', fontSize: 11, fontWeight: 700, cursor: matchingPost ? 'pointer' : 'default' }}
-                    >
-                      Review
-                    </button>
-                  </div>
-                );
-              })}
-            </section>
+              <button type="button" onClick={() => setActiveSection('editorial-insights')} style={{ flexShrink: 0, border: `1px solid ${G.green}`, borderRadius: 7, background: G.green + '12', color: G.green, padding: '7px 11px', fontSize: 11, fontWeight: 750, cursor: 'pointer' }}>Open Editorial Insights →</button>
+            </div>
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
