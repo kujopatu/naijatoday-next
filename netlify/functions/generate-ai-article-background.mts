@@ -292,7 +292,7 @@ async function callGemini(
         });
         if (response.ok) return await response.json();
         const detail = await response.text();
-        lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${detail.slice(0, 150)}`;
+        lastError = `Gemini model ${candidate} returned HTTP ${response.status}: ${detail.slice(0, 250)}`;
         if (![429, 500, 502, 503, 504].includes(response.status)) throw new Error(lastError);
         // Quota/billing exhaustion is project-level in many Gemini API plans.
         // Stop immediately rather than burning retries across models when the response
@@ -331,7 +331,7 @@ async function callGemini(
 
 async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key: string, model: string) {
   const headline = String(item.source_title || '').trim();
-  const summary = String(item.source_summary || '').trim().slice(0, 1600);
+  const summary = String(item.source_summary || '').trim().slice(0, 1800);
   const empty = { material: '', sources: [] as Array<{ title: string; url: string }>, sufficientForFullArticle: null as boolean | null, missingEvidence: [] as string[], retrievedCount: 0, foundCount: 0, diagnostics: 'No headline was available for grounded research.' };
   if (!headline) return empty;
 
@@ -403,7 +403,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             tools: [{ google_search: {} }],
-            generationConfig: { temperature: 0.1, maxOutputTokens: 1500 },
+            generationConfig: { temperature: 0.1, maxOutputTokens: 2500 },
           }),
           signal: AbortSignal.timeout(30000),
         });
@@ -487,7 +487,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   const extracts: string[] = [];
   const retrievedSources: Array<{ title: string; url: string }> = [];
   for (const result of retrieved) {
-    if (result.body.length >= 150) {
+    if (result.body.length >= 250) {
       extracts.push('Retrieved source (' + result.source.title + ', ' + result.source.url + '): ' + result.body.slice(0, 3200));
       retrievedSources.push(result.source);
     }
@@ -503,7 +503,7 @@ async function fetchGroundedResearchMaterial(item: Record<string, unknown>, key:
   const assessments = passResults.map(result => result.assessment?.sufficient_for_full_article).filter((value): value is boolean => typeof value === 'boolean');
 
   return {
-    material: [...briefs, 'Research retrieval diagnostics: ' + uniqueSources.length + ' approved source URLs discovered; ' + retrievedSources.length + ' source pages yielded readable text.', ...extracts].join('\n\n').slice(0, 46000),
+    material: [...briefs, 'Research retrieval diagnostics: ' + uniqueSources.length + ' approved source URLs discovered; ' + retrievedSources.length + ' source pages yielded readable text.', ...extracts].join('\n\n').slice(0, 48000),
     sources: retrievedSources,
     sufficientForFullArticle: assessments.length ? assessments.every(value => value) : null,
     missingEvidence,
@@ -549,7 +549,7 @@ async function generateArticle(item: Record<string, unknown>, db: any) {
     fetchedSourceMaterial ? 'Primary publisher page extract (' + String(item.source_name || 'publisher') + ', ' + String(item.source_url || '') + '): ' + fetchedSourceMaterial : '',
     ...relatedSources.map((source, index) => 'Additional corroborating report ' + (index + 1) + ' (' + source.publisher + ', ' + source.url + ', headline: ' + source.title + '): ' + source.material),
     groundedResearch.material ? 'Grounded research and primary-source extracts: ' + groundedResearch.material : '',
-  ].filter(Boolean).join('\n\n').slice(0, 46000);
+  ].filter(Boolean).join('\n\n').slice(0, 48000);
   const prompt = [
     'You are the newsroom drafting assistant for NaijaToday, a Nigerian digital news publication.',
     'Create an ORIGINAL, publication-ready LONG-FORM ARTICLE using only the source details supplied below plus clearly labelled, reliable general background knowledge.',
