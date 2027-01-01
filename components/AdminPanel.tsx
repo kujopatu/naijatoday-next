@@ -371,7 +371,7 @@ export default function AdminPanel() {
   useEffect(() => {
     // Load the article list where it is needed, including for contextual
     // internal-link suggestions when an editor opens a new article directly.
-    if (activeSection === 'overview' || activeSection === 'manage' || (activeSection === 'new' && !isWriter)) {
+    if (activeSection === 'overview' || activeSection === 'manage' || activeSection === 'editorial-insights' || (activeSection === 'new' && !isWriter)) {
       loadPosts(activeSection === 'overview', true);
     }
     if (isAdmin && activeSection === 'overview') loadSubscriberCount(true);
@@ -1594,7 +1594,7 @@ export default function AdminPanel() {
               <div style={{ fontSize: 19, fontWeight: 800, color: text, fontFamily: 'Georgia,serif' }}>📝 Editorial Insights</div>
               <div style={{ fontSize: 12, color: muted, marginTop: 4 }}>Short published stories for optional editorial review. Word count is an insight, not a publishing requirement.</div>
             </div>
-            <button type="button" onClick={() => { shortArticleQueueLoadedAtRef.current = 0; setActiveSection('manage'); setTimeout(() => setActiveSection('editorial-insights'), 0); }} style={{ border: `1px solid ${border}`, borderRadius: 8, background: 'transparent', color: text, padding: '8px 12px', cursor: 'pointer', fontSize: 12 }}>↻ Refresh insights</button>
+            <button type="button" onClick={() => window.location.reload()} style={{ border: `1px solid ${border}`, borderRadius: 8, background: 'transparent', color: text, padding: '8px 12px', cursor: 'pointer', fontSize: 12 }}>↻ Refresh insights</button>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '14px 0', padding: 14, border: `1px solid ${border}`, borderRadius: 10, background: darkMode ? '#111925' : '#f7f9fc' }}>
             <div style={{ fontSize: 25, fontWeight: 850, color: G.green }}>{shortArticleQueue.length}</div>
